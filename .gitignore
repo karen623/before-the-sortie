@@ -7,8 +7,9 @@ __pycache__/
 .venv/
 venv/
 
-# 遊戲紀錄（實驗用，留在本機）
+# 遊戲紀錄與玩家存檔（留在本機）
 logs/
+saves/
 
 # macOS / 編輯器
 .DS_Store

@@ -61,11 +61,19 @@ def validate(data) -> dict | None:
     except (TypeError, ValueError):
         change = 0
     emotion = data.get("emotion", "平靜")
+    try:
+        importance = int(data.get("importance", 1))
+    except (TypeError, ValueError):
+        importance = 1
     return {
         "reply": str(data["reply"]).strip(),
         "emotion": emotion if emotion in EMOTIONS else "平靜",
         "affinity_change": max(-5, min(5, change)),
         "revealed_secret": bool(data.get("revealed_secret", False)),
+        "memory": str(data.get("memory") or "").strip()[:80],
+        "importance": max(1, min(3, importance)),
+        "clues": [str(x) for x in data.get("clues", []) if isinstance(x, (str, int))]
+        if isinstance(data.get("clues"), list) else [],
     }
 
 
@@ -129,7 +137,16 @@ def mock_reply(messages) -> str:
     asks = any(w in user for w in ["筆記", "隱瞞", "秘密", "猶豫"])
     if unlocked and asks:
         return json.dumps({"reply": "……好吧，我只跟你說。我的筆記寫著，注射的人可能會經由道路被控制。",
-                           "emotion": "擔憂", "affinity_change": 1, "revealed_secret": True}, ensure_ascii=False)
+                           "emotion": "擔憂", "affinity_change": 1, "revealed_secret": True,
+                           "memory": "我把研究筆記的秘密告訴了對方", "importance": 3, "clues": []}, ensure_ascii=False)
+    text = user.split("〕", 1)[-1]
+    if "C11：" in system and any(w in text for w in ["會議", "開會", "缺席", "離席"]):
+        return json.dumps({"reply": "開會的時候喔？馬加特中途說要去檢查補給船，就先走了。",
+                           "emotion": "平靜", "affinity_change": 1, "revealed_secret": False,
+                           "memory": "我告訴對方馬加特中途離席", "importance": 2, "clues": ["C11"]},
+                          ensure_ascii=False)
     return json.dumps({"reply": "（模擬回應）嗯？你想問什麼都可以喔！",
                        "emotion": "開心" if change >= 0 else "不悅",
-                       "affinity_change": change, "revealed_secret": False}, ensure_ascii=False)
+                       "affinity_change": change, "revealed_secret": False,
+                       "memory": f"對方說：{text}" if len(text) > 6 else "", "importance": 1, "clues": []},
+                      ensure_ascii=False)
