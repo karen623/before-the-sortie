@@ -101,6 +101,31 @@ def test_sanitize():
     assert len(sanitize("一" * 50, 10)) == 10
 
 
+def test_rate_limit_retry():
+    import src.llm as L
+
+    class RateLimitError(Exception):
+        pass
+
+    client = LLMClient(LLMConfig(mock=True))
+    calls = {"n": 0}
+
+    def flaky(messages):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise RateLimitError("Rate limit reached ... Please try again in 30ms.")
+        return "ok"
+
+    client._request_once = flaky
+    real_sleep, L.time.sleep = L.time.sleep, lambda s: None
+    try:
+        assert client._request([]) == "ok" and calls["n"] == 3
+    finally:
+        L.time.sleep = real_sleep
+    assert L._retry_wait(RateLimitError("try again in 30ms"), 0) == 1.0
+    assert L._retry_wait(RateLimitError("try again in 2.5s"), 0) == 3.0
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

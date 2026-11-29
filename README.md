@@ -8,7 +8,7 @@
 
 - [x] 第一步：韓吉單一角色原型（角色卡、JSON 好感度、秘密門檻、對話紀錄）
 - [x] 第二步：長期記憶（RAG）、玩家角色建立、角色語氣與防亂編規則
-- [ ] 第三步：所有角色、線索、時間限制與結局
+- [x] 第三步：9 位角色、8 個地點、搜索與道具、指認犯人、五種結局
 - [ ] 第四步：志願兵團（好友角色 NPC 化）與圖像生成
 - [ ] 第五步：網頁前端與實驗
 - [ ] 第六步：試玩與報告
@@ -29,15 +29,23 @@ API 金鑰可在 [Groq Console](https://console.groq.com/keys) 免費申請。**
 ## 執行
 
 ```bash
-python -m src.main        # 和韓吉對話
-python -m tests.test_engine   # 用模擬 AI 測試遊戲引擎（不需要金鑰）
+python -m src.main            # 開始遊戲
+python -m tests.test_engine   # 測試對話引擎（模擬 AI，不需要金鑰）
+python -m tests.test_game     # 測試整局遊戲流程（模擬 AI，不需要金鑰）
 ```
 
 沒有金鑰時，把 `.env` 裡的 `MOCK` 設成 `1`，就能用假的 AI 回應跑完整個流程。
 
 第一次執行時會下載長期記憶用的 embedding 模型 multilingual-e5-small（約 470MB）。不想下載可以在 `.env` 設 `EMBEDDER=simple`。
 
-對話中可以輸入 `/memory` 查看韓吉記得哪些事。
+對話中可以輸入 `/memory` 查看對方記得哪些事。
+
+## 怎麼玩
+
+- 21:00 到 05:00，共 16 次行動（偵查兵 17 次），每次行動 30 分鐘。
+- 前往營地的 8 個地點，選擇「和某人談話」或「搜索這裡」，都會消耗一次行動。
+- 線索有三種取得方式：角色在好感度夠高時說出、搜索地點找到物證、拿道具交換（例如帶紅茶給里維）。
+- 證據足夠時選「指認犯人」並提出證據；找回脊髓液後，還要決定怎麼處置它。
 
 ## 專案結構
 
@@ -45,16 +53,20 @@ python -m tests.test_engine   # 用模擬 AI 測試遊戲引擎（不需要金�
 data/
   world.json               世界觀與 AU 規則
   player_example.json      範例玩家角色
-  characters/hange.json    韓吉的角色卡（個性、說話方式、知道的事、秘密、門檻）
+  characters/*.json        9 位角色的角色卡（個性、說話方式、知道的事、可透露的線索、秘密）
+  locations.json           8 個地點與搜索規則
+  endings.json             指認規則與結局文字
 src/
   llm.py                   呼叫 LLM、檢查 JSON、失敗重試、模擬模式
   memory.py                長期記憶（RAG）：embedding、餘弦相似度檢索
   player.py                玩家角色建立、輸入過濾、存檔
   prompts.py               組裝 system prompt（秘密只在好感度達門檻後放入）
   engine.py                遊戲引擎：時間、好感度、線索、防爆雷檢查、對話紀錄
-  main.py                  終端機版對話介面
+  game.py                  地點、搜索、道具、指認犯人與結局（純程式規則）
+  main.py                  終端機版遊戲介面
 tests/
-  test_engine.py           遊戲引擎測試
+  test_engine.py           對話引擎測試
+  test_game.py             整局遊戲流程測試
 logs/                      每局對話紀錄（JSONL，實驗分析用，不上傳）
 saves/                     玩家角色存檔（不上傳）
 ```

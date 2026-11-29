@@ -17,7 +17,7 @@ MEMORY_TOP_K = 3                # 長期記憶：每次撈出最相關的 3 則
 NEGOTIATOR_BONUS = 1.5          # 交涉兵的好感度上升加成
 
 
-def load_json(path: str) -> dict:
+def load_json(path: str):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
 
@@ -29,10 +29,11 @@ class NPCState:
     history: list = field(default_factory=list)
     secret_revealed: bool = False
     memory: MemoryStore | None = None
+    items_received: set = field(default_factory=set)
 
     @property
     def secret_unlocked(self) -> bool:
-        return self.affinity >= self.card["secret_threshold"]
+        return bool(self.card.get("secret")) and self.affinity >= self.card.get("secret_threshold", 999)
 
 
 @dataclass
@@ -45,10 +46,18 @@ class GameState:
     log: list = field(default_factory=list)
     embedder: object = None
     log_path: str | None = None
+    flags: set = field(default_factory=set)
+    items: list = field(default_factory=list)
+    searches: dict = field(default_factory=dict)
+    locations: dict = field(default_factory=dict)
+    bonus_actions: int = 0
+    endings: dict = field(default_factory=dict)
+    ending: dict | None = None
 
     @property
     def actions_left(self) -> int:
-        return (END_MINUTE - START_MINUTE - self.minutes_used) // ACTION_MINUTES
+        total = END_MINUTE - START_MINUTE + self.bonus_actions * ACTION_MINUTES
+        return (total - self.minutes_used) // ACTION_MINUTES
 
     def clock(self) -> str:
         m = (START_MINUTE + self.minutes_used) % (24 * 60)
@@ -83,10 +92,12 @@ def talk(state: GameState, llm, npc_id: str, text: str, tone: str | None = None)
     tone = tone or state.player.get("personality", "冷靜")
     unlocked = npc.secret_unlocked
     before = npc.affinity
+    location = state.locations.get(card.get("location"), {}).get("name")
 
     recalled = npc.memory.search(text, k=MEMORY_TOP_K) if npc.memory else []
     system = build_system_prompt(state.world, card, state.player, npc.affinity, unlocked,
-                                 clock=state.clock(), memories=[m for m, _ in recalled])
+                                 clock=state.clock(), memories=[m for m, _ in recalled],
+                                 flags=state.flags, player_clues=state.clues, location_name=location)
     user_msg = f"〔語氣：{tone}〕{text}"
     messages = [{"role": "system", "content": system}] + npc.history[-MAX_HISTORY:] + [
         {"role": "user", "content": user_msg}]
@@ -99,34 +110,37 @@ def talk(state: GameState, llm, npc_id: str, text: str, tone: str | None = None)
 
     applied = apply_affinity(state, npc, data["affinity_change"])
 
+    # 線索只在這個角色「現在」被允許說的範圍內登記，模型亂填的編號會被忽略
     new_clues = []
-    allowed = {c["id"]: c["text"] for c in available_clues(card, before)}
+    allowed = {c["id"]: c["text"] for c in available_clues(card, before, state.flags)}
     for cid in data["clues"]:
         if cid in allowed and cid not in state.clues:
             state.clues[cid] = allowed[cid]
             new_clues.append(cid)
 
+    secret_told = data["revealed_secret"] and unlocked and not npc.secret_revealed
     new_clue = None
-    if data["revealed_secret"] and unlocked and not npc.secret_revealed:
+    if secret_told:
         npc.secret_revealed = True
-        clue = card["secret_clue"]
-        state.clues[clue["id"]] = clue["text"]
-        new_clue = clue
-        new_clues.append(clue["id"])
+        clue = card.get("secret_clue")
+        if clue and clue["id"] not in state.clues:
+            state.clues[clue["id"]] = clue["text"]
+            new_clue = clue
+            new_clues.append(clue["id"])
 
     # 防爆雷檢查：秘密還沒解鎖，回覆卻出現秘密的關鍵字
     leak = (not unlocked) and any(k in data["reply"] for k in card.get("secret_keywords", []))
 
     if npc.memory and data["memory"]:
         npc.memory.add(state.clock(), data["memory"], data["importance"])
-    if new_clue and npc.memory:
-        npc.memory.add(state.clock(), f"我把秘密告訴了{state.player['name']}：{new_clue['text']}", 3)
+    if secret_told and npc.memory:
+        npc.memory.add(state.clock(), f"我把心裡的秘密告訴了{state.player['name']}", 3)
 
     npc.history += [{"role": "user", "content": user_msg},
                     {"role": "assistant", "content": data["reply"]}]
 
     result = {
-        "time": state.clock(), "npc": npc_id, "player_text": text, "tone": tone,
+        "type": "talk", "time": state.clock(), "npc": npc_id, "player_text": text, "tone": tone,
         "reply": data["reply"], "emotion": data["emotion"],
         "affinity_before": before, "affinity_after": npc.affinity, "affinity_change": applied,
         "secret_unlocked": unlocked, "revealed_secret": data["revealed_secret"],
@@ -143,7 +157,7 @@ def talk(state: GameState, llm, npc_id: str, text: str, tone: str | None = None)
 
 
 def append_log(state: GameState, row: dict, folder: str = "logs"):
-    """每說完一句就立刻寫進紀錄檔，程式中途閃退或關掉視窗也不會遺失。"""
+    """每發生一件事就立刻寫進紀錄檔，程式中途閃退或關掉視窗也不會遺失。"""
     if state.log_path is None:
         os.makedirs(folder, exist_ok=True)
         state.log_path = os.path.join(folder, f"session_{datetime.now():%Y%m%d_%H%M%S}.jsonl")
@@ -152,5 +166,5 @@ def append_log(state: GameState, row: dict, folder: str = "logs"):
 
 
 def save_log(state: GameState) -> str | None:
-    """紀錄已經在對話中逐句寫入，這裡只回傳檔案位置。"""
+    """紀錄已經逐筆寫入，這裡只回傳檔案位置。"""
     return state.log_path

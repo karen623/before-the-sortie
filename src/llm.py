@@ -8,6 +8,20 @@ import time
 from dataclasses import dataclass
 
 EMOTIONS = ["開心", "興奮", "平靜", "擔憂", "不悅", "悲傷", "警戒"]
+RATE_LIMIT_RETRIES = 4     # 碰到流量上限（429）時最多自動重試幾次
+
+
+def _is_rate_limit(e: Exception) -> bool:
+    return type(e).__name__ == "RateLimitError" or getattr(e, "status_code", None) == 429
+
+
+def _retry_wait(e: Exception, attempt: int) -> float:
+    """從錯誤訊息讀出建議等待時間（例如 "try again in 30ms" 或 "in 2.5s"），讀不到就逐次加長。"""
+    m = re.search(r"try again in ([\d.]+)\s*(ms|s)", str(e))
+    if m:
+        wait = float(m.group(1)) / (1000 if m.group(2) == "ms" else 1)
+        return min(max(wait + 0.5, 1.0), 30.0)
+    return min(2 ** attempt, 30)
 
 
 @dataclass
@@ -90,6 +104,18 @@ class LLMClient:
             self.client = OpenAI(base_url=config.base_url, api_key=config.api_key)
 
     def _request(self, messages):
+        """送出請求；碰到每分鐘流量上限時自動等待後重試。"""
+        for attempt in range(RATE_LIMIT_RETRIES + 1):
+            try:
+                return self._request_once(messages)
+            except Exception as e:
+                if not _is_rate_limit(e) or attempt == RATE_LIMIT_RETRIES:
+                    raise
+                wait = _retry_wait(e, attempt)
+                print(f"⏳ 碰到 API 每分鐘流量上限，{wait:.1f} 秒後自動重試……")
+                time.sleep(wait)
+
+    def _request_once(self, messages):
         kwargs = {"model": self.config.model, "messages": messages,
                   "temperature": self.config.temperature}
         if self.use_json_mode:
@@ -99,13 +125,15 @@ class LLMClient:
         try:
             resp = self.client.chat.completions.create(**kwargs)
         except Exception as e:  # 有些模型不支援某些參數：拿掉後重試一次
+            if _is_rate_limit(e):
+                raise
             msg = str(e).lower()
             if self.use_low_reasoning and "reasoning" in msg:
                 self.use_low_reasoning = False
-                return self._request(messages)
+                return self._request_once(messages)
             if self.use_json_mode and ("response_format" in msg or "json" in msg):
                 self.use_json_mode = False
-                return self._request(messages)
+                return self._request_once(messages)
             raise
         return resp.choices[0].message.content or ""
 
@@ -125,25 +153,25 @@ class LLMClient:
 
 
 def mock_reply(messages) -> str:
-    """不連網的假 AI，用來測試遊戲流程。"""
+    """不連網的假 AI，用來測試遊戲流程：會依關鍵字加減好感、說出被允許的線索與秘密。"""
     system = messages[0]["content"]
     user = messages[-1]["content"]
-    change = 0
-    if any(w in user for w in ["謝謝", "辛苦", "幫", "相信", "擔心你", "沒事吧"]):
-        change = 3
-    if any(w in user for w in ["笨", "閉嘴", "快說", "是不是你", "騙"]):
-        change = -4
-    unlocked = "【你的秘密】" in system
-    asks = any(w in user for w in ["筆記", "隱瞞", "秘密", "猶豫"])
-    if unlocked and asks:
-        return json.dumps({"reply": "……好吧，我只跟你說。我的筆記寫著，注射的人可能會經由道路被控制。",
-                           "emotion": "擔憂", "affinity_change": 1, "revealed_secret": True,
-                           "memory": "我把研究筆記的秘密告訴了對方", "importance": 3, "clues": []}, ensure_ascii=False)
     text = user.split("〕", 1)[-1]
-    if "C11：" in system and any(w in text for w in ["會議", "開會", "缺席", "離席"]):
-        return json.dumps({"reply": "開會的時候喔？馬加特中途說要去檢查補給船，就先走了。",
-                           "emotion": "平靜", "affinity_change": 1, "revealed_secret": False,
-                           "memory": "我告訴對方馬加特中途離席", "importance": 2, "clues": ["C11"]},
+    change = 0
+    if any(w in text for w in ["謝謝", "辛苦", "幫", "相信", "擔心你", "沒事吧"]):
+        change = 3
+    if any(w in text for w in ["笨", "閉嘴", "快說", "是不是你", "騙"]):
+        change = -4
+    if "【你的秘密】" in system and any(w in text for w in ["筆記", "隱瞞", "秘密", "猶豫", "煩惱"]):
+        return json.dumps({"reply": "……好吧，我只跟你說。", "emotion": "擔憂", "affinity_change": 1,
+                           "revealed_secret": True, "memory": "我把秘密告訴了對方", "importance": 3,
+                           "clues": []}, ensure_ascii=False)
+    section = re.search(r"【你可以透露的線索】（被問到.*?\n((?:- .*\n?)+)", system)
+    if section and any(w in text for w in ["線索", "看到", "聽到", "知道", "會議", "開會", "箱子", "奇怪"]):
+        cid = re.findall(r"- (C\d+)：", section.group(1))[0]
+        return json.dumps({"reply": f"（模擬回應）好吧，我告訴你 {cid} 的事。", "emotion": "平靜",
+                           "affinity_change": 1, "revealed_secret": False,
+                           "memory": f"我把線索 {cid} 告訴了對方", "importance": 2, "clues": [cid]},
                           ensure_ascii=False)
     return json.dumps({"reply": "（模擬回應）嗯？你想問什麼都可以喔！",
                        "emotion": "開心" if change >= 0 else "不悅",
