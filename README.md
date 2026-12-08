@@ -9,8 +9,8 @@
 - [x] 第一步：韓吉單一角色原型（角色卡、JSON 好感度、秘密門檻、對話紀錄）
 - [x] 第二步：長期記憶（RAG）、玩家角色建立、角色語氣與防亂編規則
 - [x] 第三步：9 位角色、8 個地點、搜索與道具、指認犯人、五種結局
-- [ ] 第四步：志願兵團（好友角色 NPC 化）與圖像生成
-- [ ] 第五步：網頁前端與實驗
+- [x] 第四步：志願兵團（好友角色 NPC 化）與圖像生成
+- [ ] 第五步：網頁前端與實驗（單頁網頁版已完成，從 MVP 移入；實驗待做）
 - [ ] 第六步：試玩與報告
 
 ## 安裝
@@ -28,10 +28,14 @@ API 金鑰可在 [Groq Console](https://console.groq.com/keys) 免費申請。**
 
 ## 執行
 
+**網頁版（推薦）**：在 Finder 點兩下「開始遊戲.command」。第一次會自動建立環境、安裝套件，之後會自動打開遊戲畫面；玩的時候不要關掉跳出來的終端機視窗。也可以手動執行 `python -m src.web`，再打開 http://localhost:8000（直接點兩下 `web/index.html` 不能玩，畫面需要伺服器）。
+
 ```bash
-python -m src.main            # 開始遊戲
+python -m src.web             # 網頁版
+python -m src.main            # 終端機版
 python -m tests.test_engine   # 測試對話引擎（模擬 AI，不需要金鑰）
 python -m tests.test_game     # 測試整局遊戲流程（模擬 AI，不需要金鑰）
+python -m tests.test_step4    # 測試志願兵團與圖像生成（不需要金鑰）
 ```
 
 沒有金鑰時，把 `.env` 裡的 `MOCK` 設成 `1`，就能用假的 AI 回應跑完整個流程。
@@ -39,6 +43,42 @@ python -m tests.test_game     # 測試整局遊戲流程（模擬 AI，不需要
 第一次執行時會下載長期記憶用的 embedding 模型 multilingual-e5-small（約 470MB）。不想下載可以在 `.env` 設 `EMBEDDER=simple`。
 
 對話中可以輸入 `/memory` 查看對方記得哪些事。
+
+## 遊戲畫面
+
+網頁版是一整個 2D 遊戲畫面：背景是地點圖（或影片），右邊是大張角色立繪和資料卡（好感度、狀態），左邊是對話與操作面板。
+
+- 右上角的頭像列：點一下（或按 **←→**）切換正在看的角色，按 **E** 或資料卡上的按鈕和他談話。
+- 左邊分頁（按 **1～5** 切換）：對話、移動、線索、志願兵團、指認。
+
+想換圖只要把圖片放進對應位置（檔名就是 id，png／jpg／webp 都可以）：
+
+| 檔案 | 用途 |
+|---|---|
+| `web/img/characters/hange.jpg` | 角色立繪。綠幕背景會自動去背；其他背景就當作相片顯示 |
+| `web/img/characters/hange-turnaround.jpg` | 多角度設定圖（由左到右：正面、側面、背面……），立繪取最左邊的正面 |
+| `web/img/characters/player.jpg` | 玩家的立繪（也可以用 `player-turnaround.jpg`） |
+| `web/img/locations/medical.mp4` | 地點影片，靜音循環播放當背景；沒有影片就用 `medical.png` |
+
+可以用 Google Flow 等工具做好再放進來，也可以用下面的 `python -m src.images` 生成。同時開兩個伺服器時，可以用 `PORT=8001 python -m src.web` 換埠號。
+
+## 志願兵團（讓好友的角色加入）
+
+1. 好友建立自己的角色後，在網頁右欄按「複製我的分享碼」（或「下載角色檔」）傳給你。
+2. 你按「匯入好友」貼上分享碼（或選擇角色檔），好友的角色就會出現在營地裡，可以和他談話。
+3. 每位志願兵知道一條公開線索（線索 C21～C26，不能拿來當指認證據），不會是犯人，也不影響結局判定。最多 4 人。
+
+終端機版：`python -m src.volunteers export` 匯出、`python -m src.volunteers import <檔案或分享碼>` 匯入、`list`、`remove <名字>`。好友資料存在 `saves/volunteers/`，不會上傳。
+
+## 圖像生成
+
+角色圖、地點場景圖、結局插圖、玩家與志願兵頭像，用 Hugging Face 免費 API（預設 FLUX.1-schnell）生成 3D 渲染風格的圖。
+
+1. 到 [Hugging Face](https://huggingface.co/settings/tokens) 申請免費 token（權限選 Read），填進 `.env` 的 `HF_TOKEN`。
+2. 執行 `python -m src.images` 一次生成全部（已經有的會略過，`--force` 全部重生）；網頁版開著時也會在背景自動補齊缺的圖。
+3. 原作角色、地點、結局的圖存在 `web/img/`，可以 commit 給組員共用；玩家與志願兵頭像存在 `saves/img/`，不上傳。
+
+prompt 都寫在 `data/art.json`，改畫風只要改裡面的 `style`。玩家自填的中文外觀會先請 LLM 翻成英文再生圖。沒有 token 時畫面會顯示名字首字的預設頭像，遊戲照常進行。
 
 ## 怎麼玩
 
@@ -56,6 +96,8 @@ data/
   characters/*.json        9 位角色的角色卡（個性、說話方式、知道的事、可透露的線索、秘密）
   locations.json           8 個地點與搜索規則
   endings.json             指認規則與結局文字
+  volunteers.json          志願兵團設定（人數上限、性格模板、公開線索池、分配地點）
+  art.json                 圖像生成的英文 prompt 與畫風
 src/
   llm.py                   呼叫 LLM、檢查 JSON、失敗重試、模擬模式
   memory.py                長期記憶（RAG）：embedding、餘弦相似度檢索
@@ -63,10 +105,18 @@ src/
   prompts.py               組裝 system prompt（秘密只在好感度達門檻後放入）
   engine.py                遊戲引擎：時間、好感度、線索、防爆雷檢查、對話紀錄
   game.py                  地點、搜索、道具、指認犯人與結局（純程式規則）
+  volunteers.py            志願兵團：分享碼匯出匯入、好友角色轉成 NPC
+  images.py                圖像生成（Hugging Face API、背景生圖、快取）
+  web.py                   網頁版伺服器（Python 內建 http.server，/api/* JSON 介面）
   main.py                  終端機版遊戲介面
+web/
+  index.html               網頁版畫面（2D 遊戲畫面：地點背景、角色立繪與資料卡、對話與操作分頁）
+  img/                     生成好的角色、地點、結局圖
+開始遊戲.command            macOS 點兩下啟動網頁版
 tests/
   test_engine.py           對話引擎測試
   test_game.py             整局遊戲流程測試
+  test_step4.py            志願兵團與圖像生成測試
 logs/                      每局對話紀錄（JSONL，實驗分析用，不上傳）
 saves/                     玩家角色存檔（不上傳）
 ```

@@ -1,0 +1,50 @@
+{
+  "_note": "圖像生成用的英文 prompt（生圖模型看英文最準）。只描述外觀，不寫作品名或角色本名，也不使用官方圖片。改畫風只要改 style。",
+  "style": "stylized 3D animated film render, soft global illumination, cinematic volumetric lighting, warm lantern light and cool moonlight, early 20th century military camp by a harbor, highly detailed, no text, no watermark, no logo",
+  "portrait": "3D character portrait, upper body, facing the viewer, simple softly blurred background",
+  "scene": "wide 3D environment shot, no people in focus",
+  "sizes": {
+    "portrait": [768, 768],
+    "scene": [1024, 576]
+  },
+  "characters": {
+    "hange": "a lively scientist commander in her thirties, messy brown hair tied in a ponytail, round goggles pushed up on her forehead, black eye patch over her left eye, tan military jacket over a white shirt, curious excited expression, inside a medical tent",
+    "levi": "a short stern soldier in his thirties, black undercut hair, sharp grey eyes, light bandages on his face, white cravat, sitting upright in a very clean tent holding a teacup by its rim",
+    "armin": "a thoughtful young man about nineteen, blond bob-cut hair, big blue eyes, tan military jacket, holding rolled battle maps by lantern light",
+    "jean": "a tall young man about nineteen with light brown two-tone undercut hair, slight stubble, tired but reliable expression, tan military jacket, sitting by a campfire",
+    "annie": "a quiet young woman about nineteen, pale blonde hair in a loose bun with side bangs, icy blue eyes, grey hooded sweatshirt, sitting alone in a stable",
+    "pieck": "a relaxed young woman with long straight black hair, sleepy half-closed eyes and a faint smile, dark green military uniform, on a wooden watchtower at night holding binoculars",
+    "gabi_falco": "two young teenage cadets in a forest at night, a spirited girl with short black hair under a white headscarf and a gentle sandy-haired boy, both in dark green uniforms, holding a training rifle, startled expressions",
+    "magath": "a stern general in his sixties, grey hair and a thick grey mustache, dark green officer's greatcoat with medals, standing on a harbor dock beside a cargo ship, arms crossed",
+    "onyankopon": "a friendly young pilot with dark skin and short black hair, brown aviator jacket and goggles around his neck, smiling, beside a large propeller airship"
+  },
+  "locations": {
+    "medical": "interior of a canvas medical tent at night, a pried-open wooden medicine crate on a table, a dark red painted symbol scrawled on the canvas beside it, glass vials, a single lantern",
+    "command": "interior of a large command tent at night, war maps spread across a wooden table, candles, pins and scattered documents",
+    "port": "harbor at night, a cargo supply ship being loaded with stacks of wooden crates, a huge propeller airship moored nearby, lanterns and sea mist",
+    "campfire": "a campfire in the middle of a tent camp at night, sparks rising into the dark, logs used as benches, tents glowing behind",
+    "rest": "a spotless recovery tent with a single neatly made cot, folded blankets, a teacup on a small wooden table, soft lamp light",
+    "tower": "view from the top of a wooden watchtower over a tent camp and a harbor at night, moonlight, distant ship lanterns",
+    "stable": "a quiet wooden stable at night, horses in their stalls, hay bales, one hanging lantern",
+    "forest": "edge of a dark pine forest beside a camp at night, moonlight through the trees, low mist, a few target boards nailed to trunks"
+  },
+  "endings": {
+    "infighting": "soldiers arguing angrily in a tent camp at dawn, overturned crates, tense red sky, broken trust",
+    "empty_handed": "a propeller airship lifting off from a harbor at dawn, small figures on its deck, cold melancholic blue light",
+    "controlled": "rows of soldiers with empty glowing eyes standing on an airship deck, eerie pale green sky, ominous atmosphere",
+    "human": "soldiers standing side by side on an airship deck facing the sunrise, hopeful golden light, determined",
+    "bitter": "a handful of soldiers with bandages on an airship deck at dawn, bittersweet orange and grey sky"
+  },
+  "pronouns": {
+    "他": "young man",
+    "她": "young woman",
+    "祂": "young androgynous person"
+  },
+  "classes": {
+    "偵查": "wearing a dark green scout cloak, holding a brass spyglass",
+    "醫療": "with a medic satchel and rolled-up sleeves",
+    "技術": "with a leather tool belt and work goggles",
+    "交涉": "with a neat high collar and a calm confident smile"
+  },
+  "volunteer_base": "a volunteer soldier in a tan military jacket and white shirt"
+}

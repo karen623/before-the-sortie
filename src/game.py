@@ -4,13 +4,16 @@ from __future__ import annotations
 import os
 
 from .engine import GameState, append_log, load_json
+from .volunteers import build_cards, people_entry
 
 DATA = "data"
 OPENING_CLUE = ("C01", "被撬開的藥品箱，旁邊畫有耶格爾派的標記")
 SCOUT_BONUS = 1   # 偵查兵多一次行動
 
 
-def new_game(world: dict, player: dict, embedder=None, data_dir: str = DATA) -> GameState:
+def new_game(world: dict, player: dict, embedder=None, data_dir: str = DATA,
+             volunteers: list[dict] | None = None) -> GameState:
+    """開新的一局。volunteers 是匯入的好友角色（志願兵團），會變成額外的 NPC。"""
     state = GameState(world=world, player=player, embedder=embedder)
     for loc in load_json(os.path.join(data_dir, "locations.json")):
         state.locations[loc["id"]] = loc
@@ -18,11 +21,34 @@ def new_game(world: dict, player: dict, embedder=None, data_dir: str = DATA) -> 
     for name in sorted(os.listdir(char_dir)):
         if name.endswith(".json"):
             state.add_npc(load_json(os.path.join(char_dir, name)))
+    add_volunteers(state, volunteers or [], data_dir)
     state.endings = load_json(os.path.join(data_dir, "endings.json"))
     state.clues[OPENING_CLUE[0]] = OPENING_CLUE[1]
     if player.get("class") == "偵查":
         state.bonus_actions = SCOUT_BONUS
     return state
+
+
+def add_volunteers(state: GameState, volunteers: list[dict], data_dir: str = DATA):
+    """把志願兵加進這一局，並加進營地名單，讓其他角色也認得他們。
+    傳入完整名單（依匯入順序）；已經在這一局的人會略過，所以遊戲中途匯入新好友也能用。"""
+    if not volunteers:
+        return
+    cards = build_cards(volunteers, state.player, state.locations,
+                        load_json(os.path.join(data_dir, "volunteers.json")))
+    people = dict(state.world.get("people", {}))
+    for card in cards:
+        if card["id"] in state.npcs:
+            continue
+        state.add_npc(card)
+        name, desc = people_entry(card)
+        people[name] = desc
+    state.world = dict(state.world, people=people)   # 複製一份，不改到原本的世界設定
+
+
+def suspect_ids(state: GameState) -> list[str]:
+    """可以被指認的人：韓吉是委託人、志願兵是玩家的好友，都不列入。"""
+    return [nid for nid, npc in state.npcs.items() if nid != "hange" and not npc.card.get("volunteer")]
 
 
 def npcs_at(state: GameState, loc_id: str) -> list[str]:
@@ -133,7 +159,8 @@ def decide_fate(state: GameState, choice: str) -> dict:
     elif choice == "destroy" and "C08" in state.clues:
         state.ending = _ending(state, "human")
     else:
-        allies = [n.affinity for nid, n in state.npcs.items() if nid != state.endings["culprit"]]
+        allies = [n.affinity for nid, n in state.npcs.items()
+                  if nid != state.endings["culprit"] and not n.card.get("volunteer")]   # 志願兵不影響結局平衡
         avg = sum(allies) / len(allies)
         if avg >= 55:
             text = "大家都信任你的判斷，只有少數知道風險的人自願注射，撐住了最危險的前線；其他人以凡人之身並肩作戰。代價很沉重，但兵團沒有失去自己。"

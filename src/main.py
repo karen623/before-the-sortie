@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from .engine import GameState, load_json, save_log, talk
 from .game import (accuse, decide_fate, fate_options, give_items, new_game, npcs_at,
-                   search, time_up)
+                   search, suspect_ids, time_up)
 from .llm import LLMClient, load_config
 from .memory import load_embedder
 from .player import (PERSONALITIES, create_player, describe, load_saved_player,
                      save_player)
+from .volunteers import load_volunteers
 
 TALK_TURNS = 5  # 一次對話行動最多說 5 句
 HELP = "（/end 離開｜/tone 換語氣｜/memory 看對方記得什麼）"
@@ -118,7 +119,7 @@ def visit(state: GameState, llm, loc_id: str):
 
 def accuse_flow(state: GameState) -> bool:
     """指認犯人。回傳 True 代表遊戲進入結局。"""
-    suspects = [nid for nid in state.npcs if nid not in ("hange",)]
+    suspects = suspect_ids(state)
     print("\n⚖️ 你認為誰是犯人？（直接按 Enter 取消）")
     idx = ask("嫌疑人", [state.npcs[n].card["name"] for n in suspects])
     if idx is None:
@@ -165,11 +166,16 @@ def main():
     player = pick_player()
 
     print("\n載入長期記憶模型中……")
-    state = new_game(world, player, embedder=load_embedder())
+    state = new_game(world, player, embedder=load_embedder(), volunteers=load_volunteers())
     mode = "模擬模式（不連 AI）" if config.mock else config.model
     print(f"對話模型：{mode}｜記憶模型：{state.embedder.name}")
     print("\n韓吉把你叫到醫療帳篷：「脊髓液全被偷了。拜託你，在 05:00 飛艇出發前查出真相。」")
     print("🔎 線索 C01：被撬開的藥品箱，旁邊畫有耶格爾派的標記")
+    vols = [n for n in state.npcs.values() if n.card.get("volunteer")]
+    if vols:
+        print("🤝 志願兵團：" + "、".join(f"{n.card['name']}（{state.locations[n.card['location']]['name']}）" for n in vols))
+    else:
+        print("🤝 想讓好友的角色加入？用 python -m src.volunteers export 匯出分享碼，再用 import 匯入好友的。")
 
     loc_ids = list(state.locations)
     try:

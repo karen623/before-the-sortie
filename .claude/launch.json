@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-mock",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "PORT=8001 MOCK=1 EMBEDDER=simple .venv/bin/python -m src.web"],
+      "port": 8001
+    }
+  ]
+}

@@ -151,6 +151,16 @@ class LLMClient:
             ]
         return None, raw, {"attempts": retries + 1, "latency": round(time.time() - start, 2)}
 
+    def complete_json(self, messages) -> dict | None:
+        """一般用途的 JSON 請求（不套用對話格式檢查），例如把外觀描述翻成生圖 prompt。失敗回傳 None。"""
+        if self.config.mock:
+            return None
+        try:
+            data = extract_json(self._request(messages))
+        except Exception:
+            return None
+        return data if isinstance(data, dict) else None
+
 
 def mock_reply(messages) -> str:
     """不連網的假 AI，用來測試遊戲流程：會依關鍵字加減好感、說出被允許的線索與秘密。"""

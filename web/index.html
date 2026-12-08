@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>出擊前夜</title>
+<style>
+  :root {
+    --night: #0f1420; --panel: #171e2d; --panel-2: #1e2738; --line: #2c3850;
+    --ink: #e9e3d4; --muted: #9aa3b5; --lamp: #e0a64a; --lamp-dim: #6b5226;
+    --clue: #7fc4a0; --danger: #d9705f;
+    --glass: rgba(15, 20, 32, .74); --glass-2: rgba(30, 39, 56, .82); --sky: #8fb3e0; --sky-dim: #34507a;
+    --serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+    --sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--night); color: var(--ink); font: 15px/1.6 var(--sans); overflow: hidden; }
+  button { font: inherit; color: var(--ink); background: var(--glass-2); border: 1px solid var(--line);
+           border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--lamp); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--lamp); color: #1a1407; border-color: var(--lamp); font-weight: 600; }
+  button.on { border-color: var(--lamp); color: var(--lamp); }
+  select { font: inherit; color: var(--ink); background: var(--glass-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px; }
+  .stat { color: var(--muted); font-size: 13px; }
+  .stat b { color: var(--ink); font-size: 16px; font-variant-numeric: tabular-nums; }
+
+  /* ---- 整個遊戲畫面：背景是地點圖，右邊是大張角色立繪，左邊是操作面板 ---- */
+  #screen { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+  #bg { position: absolute; inset: 0; background: radial-gradient(1200px 700px at 70% 20%, #24304d 0%, var(--night) 70%) center / cover; }
+  #bg video, #bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #bg::after { content: ""; position: absolute; inset: 0;
+               background: linear-gradient(90deg, rgba(15,20,32,.92) 0%, rgba(15,20,32,.55) 45%, rgba(15,20,32,.15) 75%),
+                           linear-gradient(0deg, rgba(15,20,32,.85) 0%, transparent 35%); }
+  #portrait { position: absolute; right: 3vw; bottom: 0; height: 92vh; width: 46vw; display: flex; align-items: flex-end; justify-content: center;
+              pointer-events: none; }
+  #portrait img { max-height: 100%; max-width: 100%; object-fit: contain; filter: drop-shadow(0 0 24px rgba(0,0,0,.6));
+                  animation: enter .35s ease-out; }
+  #portrait img.photo { border-radius: 14px; max-height: 70%; margin-bottom: 26vh;
+                        -webkit-mask-image: linear-gradient(0deg, transparent 0%, #000 25%); mask-image: linear-gradient(0deg, transparent 0%, #000 25%); }
+  #portrait .ph { font: 600 38vh/1 var(--serif); color: var(--ink); opacity: .08; margin-bottom: 18vh; }
+  @keyframes enter { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+
+  /* 斜角標題列 */
+  .slant { clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%); }
+  #top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; gap: 16px; pointer-events: none; }
+  #top > * { pointer-events: auto; }
+  .banner { display: flex; align-items: center; gap: 12px; padding: 12px 56px 12px 24px; min-width: 340px;
+            background: linear-gradient(90deg, var(--sky-dim), rgba(52,80,122,.35)); border-bottom: 2px solid var(--sky); }
+  .banner h1 { font: 600 24px var(--serif); letter-spacing: .2em; margin: 0; color: var(--ink); }
+  .banner .emblem { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--lamp); color: var(--lamp); }
+  .top-right { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding-top: 8px; }
+  .prompt { background: var(--glass); padding: 4px 22px 4px 18px; font-size: 14px; color: var(--muted); border-left: 3px solid var(--sky);
+            margin-right: 24px; }
+  #faces { display: flex; gap: 6px; padding: 6px 24px 6px 14px; background: var(--glass); clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); }
+  .face { width: 52px; height: 52px; padding: 0; border-radius: 4px; overflow: hidden; border: 2px solid var(--line); background: var(--panel-2) center top / cover;
+          font: 600 20px var(--serif); display: grid; place-items: center; position: relative; }
+  .face.on { border-color: var(--lamp); box-shadow: 0 0 10px rgba(224,166,74,.5); }
+  .face .tag { position: absolute; right: 1px; bottom: 0; font-size: 11px; }
+  .key { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 4px; font-size: 11px;
+         background: var(--ink); color: var(--night); font-weight: 700; }
+
+  /* 左邊：地點、分頁、內容 */
+  #left { position: absolute; left: 24px; top: 74px; bottom: 54px; width: min(48vw, 640px); display: flex; flex-direction: column; gap: 10px; }
+  .loc { padding: 8px 40px 8px 16px; background: linear-gradient(90deg, rgba(107,82,38,.55), transparent); border-left: 3px solid var(--lamp); }
+  .loc h2 { font: 600 22px var(--serif); margin: 0; letter-spacing: .1em; }
+  .loc p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  #tabs { display: flex; gap: 4px; }
+  #tabs button { flex: 1; border-radius: 0; background: var(--glass); border: none; border-bottom: 2px solid transparent; padding: 8px 4px;
+                 display: flex; gap: 6px; align-items: center; justify-content: center; font-size: 14px; }
+  #tabs button.on { background: linear-gradient(180deg, rgba(143,179,224,.25), var(--glass)); border-bottom-color: var(--sky); color: var(--ink); }
+  #tabs button .key { background: var(--muted); }
+  .pane { flex: 1; min-height: 0; display: none; flex-direction: column; gap: 10px; background: var(--glass); border: 1px solid var(--line);
+          border-radius: 4px; padding: 14px; overflow-y: auto; }
+  .pane.on { display: flex; }
+  .pane h3 { font: 600 13px var(--sans); letter-spacing: .12em; color: var(--sky); margin: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .aff { color: var(--muted); font-size: 12px; margin-left: 4px; }
+  #log { flex: 1; min-height: 120px; overflow-y: auto; padding-right: 4px; }
+  .ev { margin: 0 0 10px; }
+  .ev.system { color: var(--muted); font-size: 14px; }
+  .ev.player { text-align: right; }
+  .ev.player span { display: inline-block; background: var(--glass-2); border-radius: 10px 10px 2px 10px; padding: 6px 12px; }
+  .ev.npc { display: flex; gap: 10px; align-items: flex-start; }
+  .ev.npc .who { font-weight: 600; color: var(--lamp); }
+  .ev.npc .meta { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .ev.clue { color: var(--clue); }
+  .ev.gift { color: var(--lamp); }
+  .ev.error { color: var(--danger); }
+  form.say { display: flex; gap: 8px; }
+  form.say input { flex: 1; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+  #locations { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  #locations button { text-align: left; padding: 12px; }
+  .clue { font-size: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .clue b { color: var(--clue); margin-right: 6px; }
+  .clue:last-child { border-bottom: none; }
+  label.ev-pick { display: block; font-size: 13px; margin: 4px 0; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; flex: none; object-fit: cover; display: inline-grid; place-items: center;
+            background: linear-gradient(135deg, var(--lamp-dim), var(--panel-2)); color: var(--ink); font: 600 13px var(--serif);
+            border: 1px solid var(--line); vertical-align: middle; }
+  .avatar.lg { width: 44px; height: 44px; font-size: 18px; }
+  .person { display: inline-flex; align-items: center; gap: 8px; }
+  .vol { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .vol div { flex: 1; min-width: 0; }
+  .vol .x { padding: 2px 8px; font-size: 12px; }
+  .vol-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+  .vol-tools button { font-size: 13px; padding: 5px 9px; }
+  textarea { width: 100%; font: 12px/1.4 ui-monospace, monospace; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line);
+             border-radius: 6px; padding: 6px; resize: vertical; margin-top: 8px; }
+
+  /* 右下：角色資料卡 */
+  #plate { position: absolute; right: 24px; bottom: 54px; width: min(440px, 40vw); background: var(--glass); border: 1px solid var(--line); }
+  .plate-head { display: flex; align-items: center; gap: 10px; padding: 6px 30px 6px 14px; background: linear-gradient(90deg, var(--sky-dim), rgba(52,80,122,.4));
+                border-bottom: 2px solid var(--sky); }
+  .plate-head b { font: 600 20px var(--serif); letter-spacing: .1em; }
+  .plate-head .sub { color: var(--muted); font-size: 13px; }
+  .plate-head .badge { margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; transform: rotate(45deg);
+                       border: 2px solid var(--lamp); background: var(--lamp-dim); font-size: 13px; }
+  .plate-head .badge span { transform: rotate(-45deg); }
+  #plate dl { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 4px 12px; margin: 0; padding: 10px 14px; font-size: 14px; }
+  #plate dt { color: var(--sky); }
+  #plate dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  #plate dd.wide { grid-column: span 3; text-align: left; }
+  .hearts { color: var(--lamp); letter-spacing: 2px; }
+  .hearts i { color: var(--line); font-style: normal; }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 4px; }
+  .bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--lamp-dim), var(--lamp)); }
+  #plate-act { display: flex; gap: 8px; padding: 0 14px 12px; }
+  #plate-act:empty { display: none; }
+  #plate-act button { flex: 1; }
+
+  /* 最下方：狀態列與按鍵提示 */
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; display: flex; align-items: center; gap: 18px; padding: 0 24px;
+         background: linear-gradient(0deg, rgba(15,20,32,.95), rgba(15,20,32,.7)); border-top: 1px solid var(--line); }
+  #bar .spacer { flex: 1; }
+  #bar .hint { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+  #bar button { padding: 4px 10px; font-size: 13px; }
+
+  .ending { position: fixed; inset: 0; background: rgba(5,8,14,.85); display: none; place-items: center; z-index: 10; }
+  .ending.show { display: grid; }
+  .ending > div { max-width: 520px; background: var(--panel); border: 1px solid var(--lamp-dim); border-radius: 14px; padding: 28px; }
+  .ending h3 { font: 600 26px var(--serif); color: var(--lamp); margin: 0 0 12px; letter-spacing: .1em; }
+  .ending img { width: 100%; border-radius: 10px; margin-bottom: 14px; display: block; }
+
+  /* 窄螢幕：改成由上往下排 */
+  @media (max-width: 900px) {
+    body { overflow: auto; }
+    #screen { height: auto; min-height: 100vh; display: flex; flex-direction: column; padding-bottom: 50px; }
+    #bg { position: fixed; }
+    #top { position: relative; flex-direction: column; order: 0; }
+    .banner { min-width: 0; width: 100%; }
+    .top-right { margin: 0; align-items: stretch; width: 100%; }
+    .prompt { margin: 0 12px; }
+    #portrait { position: relative; right: auto; height: 36vh; width: 100%; order: 1; }
+    #portrait .ph { font-size: 22vh; margin-bottom: 4vh; }
+    #portrait img.photo { margin-bottom: 0; max-height: 100%; }
+    #plate { order: 2; }
+    #left { order: 3; }
+    #plate, #left { position: relative; left: auto; right: auto; top: auto; bottom: auto; width: auto; margin: 10px 12px 0; }
+    .pane { min-height: 360px; }
+    #tabs button { font-size: 13px; }
+    #tabs .key { display: none; }
+    #bar { position: fixed; gap: 12px; padding: 0 12px; }
+    #bar .hint, #img-status, #items { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="screen">
+  <div id="bg"></div>
+  <div id="portrait"></div>
+
+  <header id="top">
+    <div class="banner slant"><span class="emblem">⚔</span><h1>出擊前夜</h1></div>
+    <div class="top-right">
+      <div class="prompt" id="prompt">選擇要交談的對象</div>
+      <div id="faces"></div>
+    </div>
+  </header>
+
+  <div id="left">
+    <div class="loc slant"><h2 id="loc-name"></h2><p id="loc-desc"></p></div>
+    <nav id="tabs">
+      <button data-tab="talk"><span class="key">1</span>對話</button>
+      <button data-tab="move"><span class="key">2</span>移動</button>
+      <button data-tab="clues"><span class="key">3</span>線索 <span id="clue-count"></span></button>
+      <button data-tab="vol"><span class="key">4</span>志願兵團</button>
+      <button data-tab="accuse"><span class="key">5</span>指認</button>
+    </nav>
+    <section class="pane" id="pane-talk">
+      <div class="row" id="actions-row"></div>
+      <div id="log"></div>
+      <form class="say" id="say">
+        <select id="tone"><option>冷靜</option><option>熱血</option><option>溫柔</option><option>毒舌</option></select>
+        <input id="text" placeholder="先選一個人談話（每次對話 30 分鐘，最多 5 句）" autocomplete="off" disabled>
+        <button class="primary" id="send" disabled>說</button>
+      </form>
+    </section>
+    <section class="pane" id="pane-move">
+      <h3>營地（每次移動 30 分鐘）</h3>
+      <div id="locations"></div>
+    </section>
+    <section class="pane" id="pane-clues">
+      <h3>已取得的線索</h3>
+      <div id="clues"></div>
+    </section>
+    <section class="pane" id="pane-vol">
+      <h3>🤝 志願兵團 <span id="vol-count"></span></h3>
+      <div id="volunteers"></div>
+      <div class="vol-tools">
+        <button id="copy-code" title="把你的角色分享給好友">複製我的分享碼</button>
+        <button id="download">下載角色檔</button>
+        <button id="import-open">匯入好友</button>
+      </div>
+      <div id="import-box" hidden>
+        <textarea id="import-text" rows="3" placeholder="貼上好友的分享碼（SORTIE- 開頭）或角色檔內容"></textarea>
+        <div class="vol-tools">
+          <button class="primary" id="import-go">加入</button>
+          <label><button type="button" onclick="$('import-file').click()">選擇角色檔…</button>
+            <input type="file" id="import-file" accept=".json,application/json" hidden></label>
+        </div>
+      </div>
+    </section>
+    <section class="pane" id="pane-accuse">
+      <h3>⚖️ 指認犯人（30 分鐘）</h3>
+      <select id="suspect"></select>
+      <div class="stat">勾選要提出的證據：</div>
+      <div id="evidence"></div>
+      <button class="primary" id="accuse">提出指認</button>
+    </section>
+  </div>
+
+  <div id="plate">
+    <div class="plate-head slant"><b id="plate-name"></b><span class="sub" id="plate-sub"></span><span class="badge"><span id="plate-badge"></span></span></div>
+    <dl id="plate-stats"></dl>
+    <div id="plate-act"></div>
+  </div>
+
+  <footer id="bar">
+    <span class="stat">⏰ <b id="clock">21:00</b></span>
+    <span class="stat">剩餘行動 <b id="actions">16</b></span>
+    <span class="stat" id="items"></span>
+    <span class="stat" id="fluid"></span>
+    <span class="stat" id="img-status"></span>
+    <span class="spacer"></span>
+    <span class="hint"><span class="key">1–5</span>切換分頁</span>
+    <span class="hint"><span class="key">←→</span>選擇角色</span>
+    <span class="hint"><span class="key">E</span>談話</span>
+    <button id="restart">重新開始</button>
+  </footer>
+</div>
+<div class="ending" id="ending"><div><img id="end-img" alt="" hidden><h3 id="end-title"></h3><p id="end-text"></p>
+  <p class="stat" id="end-clues"></p><button class="primary" onclick="api('/api/new', {}, true)">再玩一次</button></div></div>
+
+<script>
+let state = null;
+let tab = "talk";       // 目前的分頁（只是畫面狀態，不影響遊戲規則）
+let chosen = null;      // 玩家在右上角點選、正在看的角色
+const SERVER_HINT = "連不上遊戲伺服器。請先在終端機執行 python -m src.web，再用瀏覽器打開 http://localhost:8000（不要直接點兩下打開 index.html）。";
+const log = [];
+const $ = (id) => document.getElementById(id);
+const avatars = {};   // 角色 id → 頭像網址（對話紀錄要用）
+const avatar = (url, name, big) => url
+  ? `<img class="avatar${big ? " lg" : ""}" src="${esc(url)}" alt="">`
+  : `<span class="avatar${big ? " lg" : ""}">${esc((name || "?").slice(0, 1))}</span>`;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+async function api(path, body, resetLog) {
+  const busy = path === "/api/talk";
+  if (busy) { $("send").disabled = true; $("send").textContent = "……"; }
+  try {
+    let data;
+    try {
+      const res = await fetch(path, body === undefined ? {} : {
+        method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+      data = await res.json();
+    } catch (err) {
+      log.push({kind: "error", text: "⚠️ " + SERVER_HINT}); renderLog(); return;
+    }
+    if (data.error) { log.push({kind: "error", text: "⚠️ " + data.error}); renderLog(); return; }
+    if (resetLog) log.length = 0;
+    log.push(...(data.events || []));
+    const wasTalking = state && state.talking;
+    state = data;
+    if ((data.talking && !wasTalking) || path === "/api/move" || path === "/api/search") tab = "talk";   // 看得到這次發生的事
+    render();
+  } finally {
+    if (busy) $("send").textContent = "說";
+  }
+}
+
+// ---- 立繪：綠幕設定圖自動去背，多角度設定圖只取第一格（正面） ----
+const portraits = {};   // 圖片網址 → { src, cut }（cut = 去背後的透明圖）
+function loadPortrait(url) {
+  if (!url || portraits[url]) return;
+  portraits[url] = { src: null, cut: false, loading: true };
+  const img = new Image();
+  img.onload = () => {
+    let out = null;
+    try { out = frontCut(img, url.includes("-turnaround")); } catch (err) { /* 讀不到像素就用原圖 */ }
+    portraits[url] = out ? { src: out, cut: true } : { src: url, cut: false };
+    if (state) { renderPortrait(); renderFaces(); }
+  };
+  img.onerror = () => { portraits[url] = { src: null, cut: false }; };
+  img.src = url;
+}
+
+function frontCut(img, turnaround) {
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const data = g.getImageData(0, 0, w, h), px = data.data;
+  const corner = (x0, y0) => {
+    let r = 0, gg = 0, b = 0;
+    for (let y = y0; y < y0 + 10; y++) for (let x = x0; x < x0 + 10; x++) { const i = (y * w + x) * 4; r += px[i]; gg += px[i + 1]; b += px[i + 2]; }
+    return [r / 100, gg / 100, b / 100];
+  };
+  const green = [corner(2, 2), corner(w - 12, 2), corner(2, h - 12), corner(w - 12, h - 12)].every(([r, gg, b]) => gg > r + 40 && gg > b + 40);
+  if (!green && !turnaround) return null;                    // 一般圖片：直接顯示原圖
+  if (green) {
+    // 綠色明顯多於紅、藍的像素是背景；邊緣半透明，並壓掉反射到人物邊緣的綠色
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i], gg = px[i + 1], b = px[i + 2], spill = gg - Math.max(r, b);
+      px[i + 3] = spill > 45 ? 0 : spill > 15 ? Math.round((45 - spill) / 30 * 255) : 255;
+      if (spill > 0) px[i + 1] = Math.max(r, b);
+    }
+    g.putImageData(data, 0, 0);
+  }
+  const solid = (x, y) => px[(y * w + x) * 4 + 3] > 160;
+  let x0 = 0, x1 = w - 1;
+  if (turnaround) {
+    // 每一欄有多少人物像素（只看上方 85%，避開腳下的影子）
+    const fill = [];
+    for (let x = 0; x < w; x++) { let n = 0; if (green) for (let y = 0; y < h * 0.85; y += 2) n += solid(x, y); fill.push(n); }
+    // 人物之間有空白直欄就照空白切；切出 4～7 格才算數
+    const spans = [];
+    let start = -1;
+    for (let x = 0; x <= w; x++) {
+      if (x < w && fill[x] > 1) { if (start < 0) start = x; }
+      else if (start >= 0) { if (x - start > w / 30) spans.push([start, x - 1]); start = -1; }
+    }
+    if (spans.length >= 4 && spans.length <= 7) [x0, x1] = spans[0];
+    else {
+      // 人物靠太近：在 1/6 寬附近找人物像素最少的那一欄切開
+      const mid = Math.round(w / 6), r = Math.round(w / 20);
+      let best = mid;
+      for (let x = mid - r; x <= mid + r; x++) if (fill[x] < fill[best]) best = x;
+      x0 = 0; x1 = best;
+    }
+  }
+  let top = 0, bottom = h - 1;
+  if (green) {
+    top = h; bottom = 0;
+    for (let y = 0; y < h; y++) for (let x = x0; x <= x1; x += 2) if (solid(x, y)) { top = Math.min(top, y); bottom = Math.max(bottom, y); break; }
+    if (bottom <= top) return null;
+  }
+  const f = document.createElement("canvas");
+  f.width = x1 - x0 + 9; f.height = bottom - top + 9;
+  f.getContext("2d").drawImage(c, x0 - 4, top - 4, f.width, f.height, 0, 0, f.width, f.height);
+  return f.toDataURL("image/png");
+}
+
+// 目前在看誰：正在談話的對象 > 玩家點選的角色 > 這裡的第一個人 > 玩家自己
+function focusId() {
+  const s = state;
+  if (s.talking) return s.talking.id;
+  if (chosen === "player" || s.people.some((p) => p.id === chosen)) return chosen;
+  return s.people.length ? s.people[0].id : "player";
+}
+function figureOf(id) {
+  const s = state;
+  if (id === "player") return s.player_figure || s.player_avatar;
+  const p = s.people.find((x) => x.id === id);
+  return p ? p.figure || p.avatar : null;
+}
+function nameOf(id) {
+  if (id === "player") return state.player.name;
+  const p = state.people.find((x) => x.id === id);
+  return p ? p.name : state.talking ? state.talking.name : "";
+}
+
+let shownPortrait = "";
+function renderPortrait() {
+  const id = focusId(), url = figureOf(id), p = url && portraits[url];
+  const key = id + "|" + (p && p.src || "");
+  if (key === shownPortrait) return;
+  shownPortrait = key;
+  $("portrait").innerHTML = p && p.src
+    ? `<img class="${p.cut ? "" : "photo"}" src="${esc(p.src)}" alt="">`
+    : `<div class="ph">${esc(nameOf(id).slice(0, 1))}</div>`;
+}
+
+function renderFaces() {
+  const s = state, f = focusId();
+  const list = [...s.people.map((p) => ({ id: p.id, name: p.name, url: p.figure || p.avatar, vol: p.volunteer })),
+                { id: "player", name: s.player.name, url: s.player_avatar || s.player_figure, me: true }];
+  $("faces").innerHTML = list.map((x) => {
+    const p = x.url && portraits[x.url];
+    const pic = p && p.src ? `style="background-image:url('${esc(p.src)}');background-size:${p.cut ? "260%" : "cover"}"` : "";
+    return `<button class="face${x.id === f ? " on" : ""}" title="${esc(x.name)}${x.me ? "（你）" : ""}" ${pic}
+      ${s.talking ? "disabled" : ""} onclick="choose('${x.id}')">${pic ? "" : esc(x.name.slice(0, 1))}${x.vol ? '<span class="tag">🤝</span>' : ""}</button>`;
+  }).join("");
+  $("prompt").textContent = s.talking ? `正在和${s.talking.name}談話` : s.people.length ? "選擇要交談的對象" : "這裡沒有人";
+}
+
+function choose(id) { chosen = id; render(); }
+
+function hearts(aff) {
+  const n = Math.max(0, Math.min(5, Math.round(aff / 20)));
+  return `<span class="hearts">${"♥".repeat(n)}<i>${"♥".repeat(5 - n)}</i></span>`;
+}
+
+function renderPlate() {
+  const s = state, id = focusId();
+  const here = s.locations.find((l) => l.id === s.location).name;
+  let stats = "", act = "";
+  if (id === "player") {
+    $("plate-name").textContent = s.player.name;
+    $("plate-sub").textContent = "你";
+    $("plate-badge").textContent = "兵";
+    stats = `<dt>出身</dt><dd>${esc(s.player.origin)}</dd><dt>兵種</dt><dd>${esc(s.player.class)}</dd>
+             <dt>個性</dt><dd>${esc(s.player.personality)}</dd><dt>線索</dt><dd>${s.clues.length} 條</dd>
+             <dt>道具</dt><dd class="wide">${esc(s.items.join("、") || "無")}</dd>`;
+  } else {
+    const p = s.people.find((x) => x.id === id) || { id, name: nameOf(id), affinity: 0 };
+    $("plate-name").textContent = p.name;
+    $("plate-sub").textContent = p.full_name && p.full_name !== p.name ? p.full_name : "";
+    $("plate-badge").textContent = p.volunteer ? "友" : "兵";
+    const talking = s.talking && s.talking.id === id;
+    stats = `<dt>好感度</dt><dd>${p.affinity}</dd><dt>所在</dt><dd>${esc(here)}</dd>
+             <dt>身分</dt><dd>${p.volunteer ? "志願兵" : "調查兵團陣營"}</dd><dt>狀態</dt><dd>${talking ? `談話中・剩 ${s.talking.turns_left} 句` : "可以談話"}</dd>
+             <dt>信賴</dt><dd class="wide">${hearts(p.affinity)}<div class="bar"><span style="width:${Math.max(0, Math.min(100, p.affinity))}%"></span></div></dd>`;
+    if (talking) act = `<button onclick="api('/api/talk/end', {})">結束對話</button>`;
+    else if (!s.talking && !s.ending && !s.fate_options) act = `<button class="primary" onclick="api('/api/talk/start', {npc: '${p.id}'})">和${esc(p.name)}談話（30 分鐘）</button>`;
+  }
+  $("plate-stats").innerHTML = stats;
+  $("plate-act").innerHTML = act;
+}
+
+let bgKey = "";
+function renderBackground() {
+  const s = state, key = s.location_video || s.location_image || "";
+  if (key === bgKey) return;
+  bgKey = key;
+  $("bg").innerHTML = s.location_video ? `<video src="${esc(s.location_video)}" autoplay muted loop playsinline></video>`
+    : s.location_image ? `<img src="${esc(s.location_image)}" alt="">` : "";
+}
+
+function render() {
+  const s = state;
+  $("clock").textContent = s.clock;
+  $("actions").textContent = s.actions_left;
+  $("items").textContent = s.items.length ? "🎒 " + s.items.join("、") : "";
+  $("fluid").textContent = s.fluid_found ? "✅ 已找回脊髓液" : "";
+  $("img-status").textContent = s.images.pending ? `🖼️ 生圖中，還有 ${s.images.pending} 張` : (s.images.message ? "🖼️ " + s.images.message : "");
+  s.people.forEach((p) => { avatars[p.id] = p.avatar; loadPortrait(p.figure || p.avatar); });
+  loadPortrait(s.player_figure || s.player_avatar);
+  if (s.player_avatar) loadPortrait(s.player_avatar);
+  if (s.talking) avatars[s.talking.id] = s.talking.avatar;
+  if (!$("tone").dataset.init) { $("tone").value = s.player.personality; $("tone").dataset.init = 1; }
+
+  const locked = !!s.talking || !!s.fate_options || !!s.ending;
+  if (s.fate_options) tab = "talk";
+  $("locations").innerHTML = s.locations.map((l) =>
+    `<button class="${l.id === s.location ? "on" : ""}" ${locked || l.id === s.location ? "disabled" : ""} onclick="api('/api/move', {location: '${l.id}'})">${esc(l.name)}${l.id === s.location ? "（在這裡）" : ""}</button>`).join("");
+
+  const here = s.locations.find((l) => l.id === s.location);
+  $("loc-name").textContent = here.name;
+  $("loc-desc").textContent = s.location_desc;
+  let row = "";
+  if (s.fate_options) {
+    row = s.fate_options.map((o) => `<button class="primary" onclick="api('/api/fate', {choice: '${o.id}'})">${esc(o.label)}</button>`).join("");
+  } else if (s.talking) {
+    row = `${avatar(s.talking.avatar, s.talking.name, true)}<span class="stat">正在和 <b>${esc(s.talking.name)}</b> 說話，還能說 ${s.talking.turns_left} 句</span>
+           <button onclick="api('/api/talk/end', {})">結束對話</button>`;
+  } else if (!s.ending) {
+    row = s.people.map((p) => `<button class="person" onclick="api('/api/talk/start', {npc: '${p.id}'})">${avatar(p.avatar, p.name)}和${esc(p.name)}談話${p.volunteer ? " 🤝" : ""}<span class="aff">♥${p.affinity}</span></button>`).join("")
+        + `<button onclick="api('/api/search', {})">🔍 搜索這裡</button>`;
+  }
+  $("actions-row").innerHTML = row;
+  $("text").disabled = $("send").disabled = !s.talking;
+  $("text").placeholder = s.talking ? `對${s.talking.name}說……` : "先選一個人談話（每次對話 30 分鐘，最多 5 句）";
+
+  $("clue-count").textContent = s.clues.length ? `(${s.clues.length})` : "";
+  $("clues").innerHTML = s.clues.map((c) => `<div class="clue"><b>${c.id}</b>${esc(c.text)}</div>`).join("") || '<p class="stat">還沒有線索。和大家談話、搜索地點就能找到線索。</p>';
+  const picked = new Set([...document.querySelectorAll("#evidence input:checked")].map((x) => x.value));
+  $("suspect").innerHTML = s.suspects.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  $("evidence").innerHTML = s.clues.map((c) => `<label class="ev-pick" title="${esc(c.text)}"><input type="checkbox" value="${c.id}" ${picked.has(c.id) ? "checked" : ""}> ${c.id} <span class="stat">${esc(c.text.slice(0, 24))}…</span></label>`).join("")
+    || '<p class="stat">還沒有可以當證據的線索。</p>';
+  $("accuse").disabled = locked;
+
+  $("ending").classList.toggle("show", !!s.ending);
+  if (s.ending) {
+    $("end-img").hidden = !s.ending.image;
+    if (s.ending.image) $("end-img").src = s.ending.image;
+    $("end-title").textContent = "【" + s.ending.title + "】";
+    $("end-text").textContent = s.ending.text;
+    $("end-clues").textContent = `取得線索 ${s.clues.length} 條：` + s.clues.map((c) => c.id).join("、");
+  }
+  $("vol-count").textContent = `${s.volunteers.length}/${s.max_volunteers}`;
+  $("volunteers").innerHTML = s.volunteers.map((v) => `<div class="vol">${avatar(v.avatar, v.name)}<div><b>${esc(v.name)}</b>
+      <span class="stat">｜${esc(v.where)}</span><br><span class="stat">${esc(v.detail)}</span></div>
+      <button class="x" title="移出志願兵團" onclick="removeVolunteer('${esc(v.file)}', '${esc(v.name)}')">移除</button></div>`).join("")
+    || '<p class="stat">把你的分享碼傳給好友，再匯入好友的分享碼，他們的角色就會出現在營地裡。</p>';
+  $("import-open").disabled = s.volunteers.length >= s.max_volunteers;
+
+  renderTabs();
+  renderBackground();
+  renderPortrait();
+  renderFaces();
+  renderPlate();
+  renderLog();
+  if (s.talking && tab === "talk") $("text").focus();
+}
+
+function renderTabs() {
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === "pane-" + tab));
+}
+document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; renderTabs(); }));
+
+function renderLog() {
+  $("log").innerHTML = log.map((e) => {
+    if (e.kind === "player") return `<div class="ev player"><span>${esc(e.text)}</span></div>`;
+    if (e.kind === "npc") return `<div class="ev npc">${avatar(avatars[e.npc], e.name)}<div><span class="who">${esc(e.name)}</span><span class="meta">${esc(e.emotion)}｜好感 ${e.affinity[0]} → ${e.affinity[1]}</span><div>${esc(e.text)}</div></div></div>`;
+    return `<div class="ev ${e.kind}">${esc(e.text)}</div>`;
+  }).join("");
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+// 鍵盤：1–5 切換分頁、←→ 切換角色、E 和正在看的角色談話
+const typing = () => ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
+addEventListener("keydown", (e) => {
+  if (!state || typing() || e.metaKey || e.ctrlKey || e.altKey) return;
+  const tabs = ["talk", "move", "clues", "vol", "accuse"];
+  if (e.key >= "1" && e.key <= "5") { tab = tabs[+e.key - 1]; renderTabs(); return; }
+  if (state.talking || state.ending || state.fate_options) return;
+  const ids = [...state.people.map((p) => p.id), "player"];
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    const i = ids.indexOf(focusId()) + (e.key === "ArrowRight" ? 1 : -1);
+    choose(ids[(i + ids.length) % ids.length]);
+  }
+  if (e.key.toLowerCase() === "e" && focusId() !== "player") api("/api/talk/start", {npc: focusId()});
+});
+
+$("say").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = $("text").value.trim();
+  if (!text) return;
+  $("text").value = "";
+  api("/api/talk", {text, tone: $("tone").value});
+});
+$("accuse").addEventListener("click", () => {
+  const evidence = [...document.querySelectorAll("#evidence input:checked")].map((x) => x.value);
+  api("/api/accuse", {suspect: $("suspect").value, evidence});
+});
+$("restart").addEventListener("click", () => { chosen = null; tab = "talk"; api("/api/new", {}, true); });
+
+// ---- 志願兵團 ----
+function removeVolunteer(file, name) {
+  if (confirm(`要把${name}移出志願兵團嗎？`)) api("/api/volunteers/remove", {file});
+}
+$("copy-code").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(state.share_code);
+    log.push({kind: "system", text: "📋 已複製你的分享碼，貼給好友就能讓他匯入你的角色。"});
+  } catch (err) {
+    log.push({kind: "system", text: "你的分享碼（請手動複製）：" + state.share_code});
+  }
+  tab = "talk"; renderTabs(); renderLog();
+});
+$("download").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(state.share_file, null, 2)], {type: "application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${state.player.name}_角色檔.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$("import-open").addEventListener("click", () => { $("import-box").hidden = !$("import-box").hidden; });
+$("import-go").addEventListener("click", async () => {
+  const text = $("import-text").value.trim();
+  if (!text) return;
+  await api("/api/volunteers/import", {text});
+  $("import-text").value = "";
+  $("import-box").hidden = true;
+});
+$("import-file").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (file) $("import-text").value = await file.text();
+  e.target.value = "";
+});
+// 背景生圖時，每 8 秒更新一次畫面，圖好了就會出現
+setInterval(() => { if (state && state.images.pending && !document.hidden) api("/api/state"); }, 8000);
+
+renderTabs();
+if (location.protocol === "file:") log.push({kind: "error", text: "⚠️ " + SERVER_HINT});
+log.push({kind: "system", text: "韓吉把你叫到醫療帳篷：「脊髓液全被偷了。拜託你，在 05:00 飛艇出發前查出真相。」"});
+if (location.protocol !== "file:") api("/api/state"); else renderLog();
+</script>
+</body>
+</html>
