@@ -23,7 +23,7 @@ python -m src.images          # 生成所有還沒有的圖（需要 HF_TOKEN）
 
 | 檔案 | 負責 |
 |---|---|
-| `web/index.html` | 網頁畫面（2D 遊戲畫面）：地點背景、右邊角色立繪與資料卡、右上頭像列、左邊對話／移動／線索／志願兵團／指認分頁。原生 HTML/CSS/JS，不用框架 |
+| `web/index.html` | 網頁畫面：首頁（建立角色，沒有角色不能開局）＋ 2D 遊戲畫面：地點背景、右邊角色立繪與資料卡、右上頭像列、左邊對話／移動／線索／志願兵團／指認分頁。原生 HTML/CSS/JS，不用框架 |
 | `src/web.py` | 伺服器：Python 內建 http.server，提供 `/api/*` JSON 介面，單人一局 |
 | `src/main.py` | 終端機版介面。遊戲規則改動時，網頁版和終端機版要一起確認 |
 | `開始遊戲.command` | macOS 啟動檔：第一次自動建 .venv、裝套件，之後啟動伺服器並打開瀏覽器。修改啟動流程時，它和 README 的說明要一致 |
@@ -49,7 +49,7 @@ python -m src.images          # 生成所有還沒有的圖（需要 HF_TOKEN）
 ## 網頁慣例
 
 - 維持單一頁面：不加前端框架、不引入外部 CDN、不用第三方 JS，CSS 和 JS 都寫在 `index.html` 裡。
-- 畫面用的圖：角色立繪 `web/img/characters/<角色 id>.png`（多角度設定圖用 `<id>-turnaround`，立繪取最左邊的正面），代表玩家 `player`，地點背景 `web/img/locations/<地點 id>.png` 或 `.mp4`。綠幕去背在瀏覽器裡做（`index.html` 的 `frontCut()`），不加 Python 影像套件。沒有圖時顯示名字第一個字，不能讓遊戲壞掉。分頁、正在看哪個角色只是畫面狀態，不影響遊戲規則。
+- 畫面用的圖：角色立繪 `web/img/characters/<角色 id>.png`（多角度設定圖用 `<id>-turnaround`，立繪取最左邊的正面），代表玩家 `player`，地點背景 `web/img/locations/<地點 id>.png` 或 `.mp4`。綠幕去背在瀏覽器裡做（`index.html` 的 `frontCut()`）；其他背景用 `tools/portrait.swift`（macOS Vision）先做成透明 png 和 `<id>-face.png` 頭像。不加 Python 影像套件。沒有圖時顯示名字第一個字，不能讓遊戲壞掉。分頁、正在看哪個角色只是畫面狀態，不影響遊戲規則。
 - 顯示任何來自 LLM 或玩家的文字都要經過 `esc()` 跳脫，避免 HTML 注入。
 - 色彩用 `:root` 的 CSS 變數；新增元件沿用現有變數，不寫死顏色。
 - 伺服器只綁 `127.0.0.1`，不要改成對外開放。

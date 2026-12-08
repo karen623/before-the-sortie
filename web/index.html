@@ -58,8 +58,6 @@
           font: 600 20px var(--serif); display: grid; place-items: center; position: relative; }
   .face.on { border-color: var(--lamp); box-shadow: 0 0 10px rgba(224,166,74,.5); }
   .face .tag { position: absolute; right: 1px; bottom: 0; font-size: 11px; }
-  .key { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 4px; font-size: 11px;
-         background: var(--ink); color: var(--night); font-weight: 700; }
 
   /* 左邊：地點、分頁、內容 */
   #left { position: absolute; left: 24px; top: 74px; bottom: 54px; width: min(48vw, 640px); display: flex; flex-direction: column; gap: 10px; }
@@ -70,7 +68,6 @@
   #tabs button { flex: 1; border-radius: 0; background: var(--glass); border: none; border-bottom: 2px solid transparent; padding: 8px 4px;
                  display: flex; gap: 6px; align-items: center; justify-content: center; font-size: 14px; }
   #tabs button.on { background: linear-gradient(180deg, rgba(143,179,224,.25), var(--glass)); border-bottom-color: var(--sky); color: var(--ink); }
-  #tabs button .key { background: var(--muted); }
   .pane { flex: 1; min-height: 0; display: none; flex-direction: column; gap: 10px; background: var(--glass); border: 1px solid var(--line);
           border-radius: 4px; padding: 14px; overflow-y: auto; }
   .pane.on { display: flex; }
@@ -134,7 +131,6 @@
   #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; display: flex; align-items: center; gap: 18px; padding: 0 24px;
          background: linear-gradient(0deg, rgba(15,20,32,.95), rgba(15,20,32,.7)); border-top: 1px solid var(--line); }
   #bar .spacer { flex: 1; }
-  #bar .hint { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
   #bar button { padding: 4px 10px; font-size: 13px; }
 
   .ending { position: fixed; inset: 0; background: rgba(5,8,14,.85); display: none; place-items: center; z-index: 10; }
@@ -160,10 +156,47 @@
     #plate, #left { position: relative; left: auto; right: auto; top: auto; bottom: auto; width: auto; margin: 10px 12px 0; }
     .pane { min-height: 360px; }
     #tabs button { font-size: 13px; }
-    #tabs .key { display: none; }
     #bar { position: fixed; gap: 12px; padding: 0 12px; }
-    #bar .hint, #img-status, #items { display: none; }
+    #img-status, #items { display: none; }
   }
+
+  /* ---- 首頁：進入遊戲前一定要先建立角色 ---- */
+  #home { position: fixed; inset: 0; z-index: 20; overflow-y: auto; background: var(--night) center / cover; }
+  #home[hidden] { display: none; }
+  #home::before { content: ""; position: fixed; inset: 0; background: linear-gradient(90deg, rgba(15,20,32,.88) 0%, rgba(15,20,32,.45) 45%, rgba(15,20,32,.6) 100%); }
+  .home-wrap { position: relative; min-height: 100%; display: grid; grid-template-columns: 1fr minmax(0, 560px); gap: 48px; align-items: center;
+               padding: 48px 6vw; }
+  .home-title h1 { font: 700 clamp(48px, 7vw, 96px)/1.1 var(--serif); letter-spacing: .25em; margin: 0; color: var(--ink);
+                   text-shadow: 0 0 30px rgba(224,166,74,.35); }
+  .home-title .tag { display: inline-block; margin: 18px 0 14px; padding: 4px 40px 4px 14px; background: linear-gradient(90deg, var(--sky-dim), transparent);
+                     border-left: 3px solid var(--sky); letter-spacing: .15em; }
+  .home-title p { color: var(--muted); max-width: 460px; margin: 0 0 8px; }
+  .home-card { background: var(--glass); border: 1px solid var(--line); }
+  .home-card .plate-head b { font-size: 18px; }
+  .home-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
+  .home-body[hidden] { display: none; }
+  .field > span { display: block; font-size: 13px; color: var(--sky); margin-bottom: 6px; letter-spacing: .08em; }
+  .field small { color: var(--muted); margin-left: 6px; letter-spacing: 0; }
+  .field input[type=text], .field textarea { width: 100%; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+                                              border-radius: 6px; padding: 9px 12px; margin: 0; }
+  .field textarea { font: 14px/1.5 var(--sans); resize: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips label { cursor: pointer; }
+  .chips input { position: absolute; opacity: 0; pointer-events: none; }
+  .chips label span { display: block; padding: 6px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--glass-2); }
+  .chips input:checked + span { border-color: var(--lamp); color: var(--lamp); background: rgba(224,166,74,.12); }
+  .chips input:focus-visible + span { outline: 2px solid var(--sky); }
+  .chips.cards { display: grid; grid-template-columns: 1fr 1fr; }
+  .chips.cards label span { height: 100%; padding: 8px 12px; }
+  .chips.cards b { display: block; }
+  .chips.cards em { font-style: normal; font-size: 12px; color: var(--muted); }
+  #home-error { color: var(--danger); min-height: 1em; margin: 0; font-size: 14px; }
+  .home-actions { display: flex; gap: 10px; }
+  .home-actions button { flex: 1; padding: 11px; font-size: 16px; }
+  .me dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; }
+  .me dt { color: var(--sky); }
+  .me dd { margin: 0; }
+  @media (max-width: 900px) { .home-wrap { grid-template-columns: 1fr; gap: 24px; padding: 32px 16px; } .chips.cards { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -182,11 +215,11 @@
   <div id="left">
     <div class="loc slant"><h2 id="loc-name"></h2><p id="loc-desc"></p></div>
     <nav id="tabs">
-      <button data-tab="talk"><span class="key">1</span>對話</button>
-      <button data-tab="move"><span class="key">2</span>移動</button>
-      <button data-tab="clues"><span class="key">3</span>線索 <span id="clue-count"></span></button>
-      <button data-tab="vol"><span class="key">4</span>志願兵團</button>
-      <button data-tab="accuse"><span class="key">5</span>指認</button>
+      <button data-tab="talk">對話</button>
+      <button data-tab="move">移動</button>
+      <button data-tab="clues">線索 <span id="clue-count"></span></button>
+      <button data-tab="vol">志願兵團</button>
+      <button data-tab="accuse">指認</button>
     </nav>
     <section class="pane" id="pane-talk">
       <div class="row" id="actions-row"></div>
@@ -244,11 +277,43 @@
     <span class="stat" id="fluid"></span>
     <span class="stat" id="img-status"></span>
     <span class="spacer"></span>
-    <span class="hint"><span class="key">1–5</span>切換分頁</span>
-    <span class="hint"><span class="key">←→</span>選擇角色</span>
-    <span class="hint"><span class="key">E</span>談話</span>
+    <button id="home-open">回首頁</button>
     <button id="restart">重新開始</button>
   </footer>
+</div>
+<div id="home" hidden>
+  <div class="home-wrap">
+    <div class="home-title">
+      <h1>出擊前夜</h1>
+      <div class="tag">脊髓液失竊案｜21:00～05:00</div>
+      <p>明天清晨五點，飛艇就要出發。作戰會議期間，醫療帳篷裡的脊髓液全部被偷了。</p>
+      <p>你是一名剛加入調查兵團的志願兵。在天亮之前和營地裡的每個人談話、搜索線索，找出犯人。</p>
+    </div>
+    <div class="home-card">
+      <div class="plate-head slant"><b id="home-head">建立你的志願兵</b></div>
+      <div class="home-body me" id="home-me" hidden>
+        <dl id="home-me-list"></dl>
+        <div class="home-actions">
+          <button class="primary" id="home-continue">以這個角色出擊</button>
+          <button id="home-new">建立新角色</button>
+        </div>
+      </div>
+      <form class="home-body" id="home-form" hidden autocomplete="off">
+        <label class="field"><span>姓名<small>10 字以內</small></span><input type="text" name="name" maxlength="10" required></label>
+        <div class="field"><span>稱呼方式</span><div class="chips" id="opt-pronoun"></div></div>
+        <div class="field"><span>出身<small>會影響每個角色一開始對你的態度</small></span><div class="chips" id="opt-origin"></div></div>
+        <div class="field"><span>兵科</span><div class="chips cards" id="opt-class"></div></div>
+        <div class="field"><span>性格<small>決定你預設的說話語氣</small></span><div class="chips" id="opt-personality"></div></div>
+        <label class="field"><span>外觀描述<small>選填，用來生成頭像</small></span><textarea name="appearance" rows="2" maxlength="80" placeholder="例如：黑色短髮、左臉有一道疤"></textarea></label>
+        <label class="field"><span>加入兵團的理由<small>選填，30 字以內</small></span><input type="text" name="reason" maxlength="30" placeholder="想守護重要的人"></label>
+        <p id="home-error"></p>
+        <div class="home-actions">
+          <button class="primary" type="submit" id="home-go">出擊</button>
+          <button type="button" id="home-cancel" hidden>取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
 </div>
 <div class="ending" id="ending"><div><img id="end-img" alt="" hidden><h3 id="end-title"></h3><p id="end-text"></p>
   <p class="stat" id="end-clues"></p><button class="primary" onclick="api('/api/new', {}, true)">再玩一次</button></div></div>
@@ -257,6 +322,9 @@
 let state = null;
 let tab = "talk";       // 目前的分頁（只是畫面狀態，不影響遊戲規則）
 let chosen = null;      // 玩家在右上角點選、正在看的角色
+let entered = false;    // 是否已經從首頁進入遊戲（畫面狀態）
+let editing = false;    // 首頁是否正在建立新角色
+const INTRO = {kind: "system", text: "韓吉把你叫到醫療帳篷：「脊髓液全被偷了。拜託你，在 05:00 飛艇出發前查出真相。」"};
 const SERVER_HINT = "連不上遊戲伺服器。請先在終端機執行 python -m src.web，再用瀏覽器打開 http://localhost:8000（不要直接點兩下打開 index.html）。";
 const log = [];
 const $ = (id) => document.getElementById(id);
@@ -278,11 +346,17 @@ async function api(path, body, resetLog) {
     } catch (err) {
       log.push({kind: "error", text: "⚠️ " + SERVER_HINT}); renderLog(); return;
     }
-    if (data.error) { log.push({kind: "error", text: "⚠️ " + data.error}); renderLog(); return; }
+    if (data.error) {
+      if (!$("home").hidden) $("home-error").textContent = "⚠️ " + data.error;
+      log.push({kind: "error", text: "⚠️ " + data.error}); renderLog(); return;
+    }
     if (resetLog) log.length = 0;
+    if (path === "/api/player/create") { entered = true; editing = false; }
     log.push(...(data.events || []));
+    if (resetLog) log.push(INTRO);
     const wasTalking = state && state.talking;
     state = data;
+    if (!data.player) { entered = false; renderHome(); return; }   // 還沒有角色：停在首頁
     if ((data.talking && !wasTalking) || path === "/api/move" || path === "/api/search") tab = "talk";   // 看得到這次發生的事
     render();
   } finally {
@@ -318,6 +392,7 @@ function frontCut(img, turnaround) {
     for (let y = y0; y < y0 + 10; y++) for (let x = x0; x < x0 + 10; x++) { const i = (y * w + x) * 4; r += px[i]; gg += px[i + 1]; b += px[i + 2]; }
     return [r / 100, gg / 100, b / 100];
   };
+  if ([0, w - 1, (h - 1) * w, h * w - 1].every((k) => px[k * 4 + 3] === 0)) return img.src;   // 已經去背的 png：直接用
   const green = [corner(2, 2), corner(w - 12, 2), corner(2, h - 12), corner(w - 12, h - 12)].every(([r, gg, b]) => gg > r + 40 && gg > b + 40);
   if (!green && !turnaround) return null;                    // 一般圖片：直接顯示原圖
   if (green) {
@@ -395,7 +470,7 @@ function renderPortrait() {
 
 function renderFaces() {
   const s = state, f = focusId();
-  const list = [...s.people.map((p) => ({ id: p.id, name: p.name, url: p.figure || p.avatar, vol: p.volunteer })),
+  const list = [...s.people.map((p) => ({ id: p.id, name: p.name, url: p.avatar || p.figure, vol: p.volunteer })),   // 頭像列優先用臉
                 { id: "player", name: s.player.name, url: s.player_avatar || s.player_figure, me: true }];
   $("faces").innerHTML = list.map((x) => {
     const p = x.url && portraits[x.url];
@@ -451,12 +526,13 @@ function renderBackground() {
 
 function render() {
   const s = state;
+  renderHome();
   $("clock").textContent = s.clock;
   $("actions").textContent = s.actions_left;
   $("items").textContent = s.items.length ? "🎒 " + s.items.join("、") : "";
   $("fluid").textContent = s.fluid_found ? "✅ 已找回脊髓液" : "";
   $("img-status").textContent = s.images.pending ? `🖼️ 生圖中，還有 ${s.images.pending} 張` : (s.images.message ? "🖼️ " + s.images.message : "");
-  s.people.forEach((p) => { avatars[p.id] = p.avatar; loadPortrait(p.figure || p.avatar); });
+  s.people.forEach((p) => { avatars[p.id] = p.avatar; loadPortrait(p.figure || p.avatar); loadPortrait(p.avatar); });
   loadPortrait(s.player_figure || s.player_avatar);
   if (s.player_avatar) loadPortrait(s.player_avatar);
   if (s.talking) avatars[s.talking.id] = s.talking.avatar;
@@ -516,6 +592,54 @@ function render() {
   if (s.talking && tab === "talk") $("text").focus();
 }
 
+// ---- 首頁：建立角色 ----
+function renderHome() {
+  const s = state, show = !entered || !s.player;
+  $("home").hidden = !show;
+  if (!show) return;
+  if (s.home_image) $("home").style.backgroundImage = `url("${s.home_image}")`;
+  const o = s.options;
+  if (o && !$("opt-pronoun").children.length) {
+    const chips = (id, name, list) => { $(id).innerHTML = list.map((x, i) =>
+      `<label><input type="radio" name="${name}" value="${esc(x.id || x)}" ${i === 0 ? "checked" : ""}><span>${x.id ? `<b>${esc(x.id)}</b><em>${esc(x.desc)}</em>` : esc(x)}</span></label>`).join(""); };
+    chips("opt-pronoun", "pronoun", o.pronouns);
+    chips("opt-origin", "origin", o.origins);
+    chips("opt-class", "class", o.classes);
+    chips("opt-personality", "personality", o.personalities);
+  }
+  const p = s.player, form = !p || editing;
+  $("home-me").hidden = form;
+  $("home-form").hidden = !form;
+  $("home-cancel").hidden = !p;
+  $("home-head").textContent = form ? "建立你的志願兵" : "你的志願兵";
+  if (p) $("home-me-list").innerHTML = [["姓名", `${p.name}（${p.pronoun}）`], ["出身", p.origin], ["兵科", p.class],
+    ["性格", p.personality], ["外觀", p.appearance || "—"], ["理由", p.reason]].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
+}
+
+$("home-continue").addEventListener("click", () => { entered = true; render(); });
+$("home-new").addEventListener("click", () => {
+  editing = true;
+  const p = state.player, f = $("home-form");
+  for (const key of ["name", "appearance", "reason"]) f.elements[key].value = p[key] || "";
+  for (const key of ["pronoun", "origin", "class", "personality"]) {
+    const r = [...f.querySelectorAll(`input[name="${key}"]`)].find((x) => x.value === p[key]);
+    if (r) r.checked = true;
+  }
+  $("home-go").textContent = "建立並重新開始";
+  renderHome();
+  f.elements.name.focus();
+});
+$("home-cancel").addEventListener("click", () => { editing = false; $("home-error").textContent = ""; renderHome(); });
+$("home-open").addEventListener("click", () => { entered = false; editing = false; render(); });
+$("home-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const f = e.target, data = Object.fromEntries(new FormData(f));
+  if (!data.name.trim()) { $("home-error").textContent = "請輸入姓名。"; return; }
+  $("home-error").textContent = "";
+  chosen = null; tab = "talk";
+  api("/api/player/create", data, true);
+});
+
 function renderTabs() {
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === "pane-" + tab));
@@ -534,7 +658,7 @@ function renderLog() {
 // 鍵盤：1–5 切換分頁、←→ 切換角色、E 和正在看的角色談話
 const typing = () => ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
 addEventListener("keydown", (e) => {
-  if (!state || typing() || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!state || !$("home").hidden || typing() || e.metaKey || e.ctrlKey || e.altKey) return;
   const tabs = ["talk", "move", "clues", "vol", "accuse"];
   if (e.key >= "1" && e.key <= "5") { tab = tabs[+e.key - 1]; renderTabs(); return; }
   if (state.talking || state.ending || state.fate_options) return;
@@ -598,7 +722,7 @@ setInterval(() => { if (state && state.images.pending && !document.hidden) api("
 
 renderTabs();
 if (location.protocol === "file:") log.push({kind: "error", text: "⚠️ " + SERVER_HINT});
-log.push({kind: "system", text: "韓吉把你叫到醫療帳篷：「脊髓液全被偷了。拜託你，在 05:00 飛艇出發前查出真相。」"});
+log.push(INTRO);
 if (location.protocol !== "file:") api("/api/state"); else renderLog();
 </script>
 </body>

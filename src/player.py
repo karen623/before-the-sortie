@@ -14,7 +14,7 @@ CLASSES = {
 }
 PERSONALITIES = ["冷靜", "熱血", "溫柔", "毒舌"]
 PRONOUNS = ["他", "她", "祂"]
-SAVE_PATH = "saves/player.json"
+SAVE_PATH = os.getenv("PLAYER_SAVE", "saves/player.json")   # 測試時可以換成別的檔案，不蓋掉真正的存檔
 
 
 def sanitize(text: str, limit: int) -> str:

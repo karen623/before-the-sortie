@@ -185,6 +185,45 @@ def test_worker_stops_on_quota():
         shutil.rmtree(folder)
 
 
+
+def test_web_requires_player_before_game():
+    """首頁：沒有角色時不開局；建立角色要經過同樣的檢查，存檔後才開局。"""
+    import src.web as web
+    folder = tmpdir()
+    path = os.path.join(folder, "player.json")
+    old = (web.load_saved_player, web.save_player)
+    web.load_saved_player = lambda: web_load(path)
+    web.save_player = lambda p: web_save(p, path)
+    try:
+        session = web.Session()
+        assert session.state is None
+        snap = session.snapshot()
+        assert snap["player"] is None and snap["options"]["origins"]
+        try:
+            session.create_player(FRIEND | {"origin": "火星"})
+            raise AssertionError("不合法的出身應該被拒絕")
+        except VolunteerError:
+            pass
+        assert session.state is None and not os.path.exists(path)
+        session.create_player(FRIEND | {"name": "小悠<script>"})
+        assert session.state is not None and session.player["name"] == "小悠script"
+        assert session.snapshot()["player"]["origin"] == "馬萊"
+    finally:
+        web.load_saved_player, web.save_player = old
+        shutil.rmtree(folder)
+
+
+def web_load(path):
+    from src.player import load_saved_player
+    return load_saved_player(path)
+
+
+def web_save(player, path):
+    from src.player import save_player
+    save_player(player, path)
+
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

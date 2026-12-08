@@ -19,9 +19,9 @@ from .images import (PERSONAL_DIR, STATIC_DIR, ImageWorker, client_from_env, fin
                      person_job, person_name, static_jobs)
 from .llm import LLMClient, load_config
 from .memory import load_embedder
-from .player import load_saved_player
+from .player import CLASSES, ORIGINS, PERSONALITIES, PRONOUNS, load_saved_player, save_player
 from .volunteers import (VolunteerError, add_volunteer, export_code, export_data, load_config as load_vol_config,
-                         load_volunteers, parse, remove_volunteer, volunteer_id)
+                         clean, load_volunteers, parse, remove_volunteer, volunteer_id)
 
 PORT = int(os.getenv("PORT", "8000"))   # 預設 8000；同時開兩個時可以用 PORT=8001
 TALK_TURNS = 5
@@ -41,6 +41,12 @@ def _url(path: str | None, prefix: str) -> str | None:
     return f"{prefix}{os.path.basename(path)}?v={int(os.path.getmtime(path))}"
 
 
+PLAYER_OPTIONS = {               # 首頁建立角色的選項（和終端機版相同）
+    "pronouns": PRONOUNS, "origins": ORIGINS, "personalities": PERSONALITIES,
+    "classes": [{"id": k, "desc": v} for k, v in CLASSES.items()],
+}
+
+
 class Session:
     """單人遊戲：整個伺服器只有一局，按「重新開始」就重開。"""
 
@@ -54,15 +60,19 @@ class Session:
         self.reset()
 
     def reset(self):
-        self.player = load_saved_player() or load_json("data/player_example.json")
+        self.images.submit(static_jobs(self.art))
+        self.player = load_saved_player()
         self.volunteers = load_volunteers()
+        self.talking = None
+        if not self.player:          # 還沒建立角色：先停在首頁，不開局
+            self.state = None
+            return
         self.state = new_game(load_json("data/world.json"), self.player, embedder=self.embedder,
                               volunteers=self.volunteers)
         self.location = "medical"
         self.talking = None          # 正在對話的角色 id
         self.turns_left = 0
         self.awaiting_fate = False
-        self.images.submit(static_jobs(self.art))
         self._queue_people(self.volunteers, with_player=True)
 
     # ---- 圖片 ----
@@ -82,7 +92,8 @@ class Session:
         if npc and npc.card.get("volunteer"):
             v = next((v for v in self.volunteers if volunteer_id(v) == npc_id), None)
             return v and _url(find(PERSONAL_DIR, person_name(npc_id, v)), "/myimg/")
-        return _url(find(os.path.join(STATIC_DIR, "characters"), npc_id), "/img/characters/")
+        # 頭像優先用裁好的臉（<id>-face.png，用 tools/portrait.swift 做），沒有才用整張角色圖
+        return _url(find(CHARS, npc_id + "-face") or find(CHARS, npc_id), "/img/characters/")
 
     def figure(self, char_id: str) -> str | None:
         """右邊大張立繪用的全身圖：優先用多角度設定圖，其次一般角色圖。"""
@@ -94,15 +105,31 @@ class Session:
         path = os.path.join(STATIC_DIR, "locations", key + ".mp4")
         return _url(path if os.path.exists(path) else None, "/img/locations/")
 
+    def home_image(self) -> str | None:
+        """首頁背景：web/img/locations/home.jpg（或 png／webp），沒有就用醫療帳篷。"""
+        return self.scene_image("locations", "home") or self.scene_image("locations", "medical")
+
     def scene_image(self, kind: str, key: str) -> str | None:
         return _url(find(os.path.join(STATIC_DIR, kind), key), f"/img/{kind}/")
 
     # ---- 回傳給畫面的狀態 ----
+    def create_player(self, data: dict) -> list:
+        """首頁建立角色：和好友的角色檔用同一套檢查（過濾文字、選項必須是遊戲裡的選項），存檔後重新開局。"""
+        player = clean(data)
+        save_player(player)
+        self.reset()
+        return [{"kind": "system", "text": f"🪖 志願兵{player['name']}報到。"}]
+
     def snapshot(self, events=None) -> dict:
         s = self.state
+        if s is None:                # 首頁：只回傳建立角色需要的選項
+            return {"player": None, "options": PLAYER_OPTIONS, "home_image": self.home_image(),
+                    "images": self.images.status(), "events": events or []}
         vol_ids = {volunteer_id(v) for v in self.volunteers}
         return {
             "player": s.player,
+            "options": PLAYER_OPTIONS,
+            "home_image": self.home_image(),
             "player_avatar": _url(find(PERSONAL_DIR, person_name("player", self.player)), "/myimg/"),
             # 玩家的立繪：放 web/img/characters/player.png（或 player-turnaround.png）就會用它
             "player_figure": self.figure("player"),
@@ -316,6 +343,7 @@ class Handler(BaseHTTPRequestHandler):
         s = SESSION
         routes = {
             "/api/new": lambda: (s.reset(), [])[1],
+            "/api/player/create": lambda: s.create_player(body if isinstance(body, dict) else {}),
             "/api/move": lambda: s.move(body.get("location", "")),
             "/api/talk/start": lambda: s.start_talk(body.get("npc", "")),
             "/api/talk": lambda: s.say(body.get("text", ""), body.get("tone")),
@@ -331,8 +359,13 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             with s.lock:
+                if s.state is None and self.path != "/api/player/create":
+                    self._json({"error": "請先在首頁建立你的角色。"})
+                    return
                 events = routes[self.path]()
                 self._json(s.snapshot(events))
+        except VolunteerError as e:       # 角色資料不合格：直接顯示原因
+            self._json({"error": str(e)})
         except Exception as e:  # 不讓單一錯誤把伺服器弄掛，畫面上顯示錯誤訊息
             self._json({"error": f"{type(e).__name__}: {e}"})
 
