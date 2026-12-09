@@ -15,6 +15,20 @@ CLASSES = {
 PERSONALITIES = ["冷靜", "熱血", "溫柔", "毒舌"]
 PRONOUNS = ["他", "她", "祂"]
 SAVE_PATH = os.getenv("PLAYER_SAVE", "saves/player.json")   # 測試時可以換成別的檔案，不蓋掉真正的存檔
+RECRUITS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "recruits.json")
+
+
+def load_recruits(path: str = RECRUITS_PATH) -> list[dict]:
+    """首頁可以選的預設志願兵（data/recruits.json）。檔案不在也能玩，只是沒有預設角色。"""
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return json.load(f).get("recruits", [])
+
+
+def recruit_fields(recruit: dict) -> dict:
+    """預設志願兵轉成玩家角色檔的欄位（之後一樣要經過檢查）。"""
+    return {k: recruit[k] for k in ("name", "pronoun", "appearance", "origin", "class", "personality", "reason")}
 
 
 def sanitize(text: str, limit: int) -> str:
@@ -36,6 +50,18 @@ def choose(title: str, options: list[str], default: int = 0) -> str:
 
 def create_player() -> dict:
     print("\n=== 建立你的志願兵 ===")
+    recruits = load_recruits()
+    if recruits:
+        labels = [f"{r['full_name']}（{r['origin']}／{r['class']}／{r['personality']}）：{r['background']}" for r in recruits]
+        picked = choose("選一位志願兵（或自己設定）", labels + ["自己設定"], len(labels))
+        if picked != "自己設定":
+            r = recruits[labels.index(picked)]
+            player = recruit_fields(r)
+            name = sanitize(input(f"\n姓名（直接按 Enter = {r['name']}）> "), 10)
+            player["name"] = name or r["name"]
+            player["recruit"] = r["id"]
+            print(f"兵科能力：{CLASSES[r['class']]}")
+            return player
     name = ""
     while not name:
         name = sanitize(input("姓名（10 字以內）> "), 10)

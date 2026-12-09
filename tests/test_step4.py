@@ -10,7 +10,7 @@ from src.images import (ImageError, ImageWorker, find, load_art, person_name, pe
                         static_jobs, translate_appearance, Job)
 from src.llm import LLMClient, LLMConfig
 from src.prompts import build_system_prompt
-from src.volunteers import (VolunteerError, add_volunteer, build_cards, export_code, export_data, load_config,
+from src.volunteers import (VolunteerError, add_volunteer, build_cards, clean, export_code, export_data, load_config,
                             load_volunteers, parse, remove_volunteer, volunteer_id)
 
 FRIEND = {"name": "小悠", "pronoun": "她", "appearance": "短髮、戴圓眼鏡", "origin": "馬萊",
@@ -208,6 +208,42 @@ def test_web_requires_player_before_game():
         session.create_player(FRIEND | {"name": "小悠<script>"})
         assert session.state is not None and session.player["name"] == "小悠script"
         assert session.snapshot()["player"]["origin"] == "馬萊"
+        # 線索不夠時不能指認，也不花時間
+        clock = session.state.clock()
+        events = session.do_accuse("magath", ["C01"])
+        assert events[0]["kind"] == "error" and session.state.clock() == clock and not session.state.ending
+        assert session.snapshot()["accuse_block"]
+    finally:
+        web.load_saved_player, web.save_player = old
+        shutil.rmtree(folder)
+
+
+def test_recruits_are_valid_and_selectable():
+    """預設志願兵：選項都要是遊戲裡的選項；選了就用他的圖，亂填的編號不算。"""
+    import src.web as web
+    from src.player import CLASSES, recruit_fields, load_recruits
+    recruits = load_recruits()
+    assert len(recruits) == 6 and len({r["id"] for r in recruits}) == 6
+    for r in recruits:
+        assert clean(recruit_fields(r)) == recruit_fields(r), r["id"]   # 通過檢查、不被過濾掉任何字
+        assert r["background"] and r["trait"] and r["class"] in CLASSES
+    folder = tmpdir()
+    path = os.path.join(folder, "player.json")
+    old = (web.load_saved_player, web.save_player)
+    web.load_saved_player = lambda: web_load(path)
+    web.save_player = lambda p: web_save(p, path)
+    try:
+        session = web.Session()
+        opts = session.snapshot()["options"]["recruits"]
+        assert all(r["ability"] for r in opts)
+        r = recruits[1]
+        session.create_player(recruit_fields(r) | {"recruit": r["id"]})
+        snap = session.snapshot()
+        assert snap["player"]["recruit"] == r["id"] and snap["player"]["class"] == r["class"]
+        if opts[1]["figure"]:
+            assert snap["player_figure"] == opts[1]["figure"]
+        session.create_player(FRIEND | {"recruit": "../../etc"})
+        assert "recruit" not in session.player
     finally:
         web.load_saved_player, web.save_player = old
         shutil.rmtree(folder)

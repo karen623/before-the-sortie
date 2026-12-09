@@ -43,6 +43,7 @@ class GameState:
     npcs: dict = field(default_factory=dict)
     minutes_used: int = 0
     clues: dict = field(default_factory=dict)
+    clue_from: dict = field(default_factory=dict)   # 線索編號 → 從哪個角色或地點得到（畫面顯示用）
     log: list = field(default_factory=list)
     embedder: object = None
     log_path: str | None = None
@@ -116,6 +117,7 @@ def talk(state: GameState, llm, npc_id: str, text: str, tone: str | None = None)
     for cid in data["clues"]:
         if cid in allowed and cid not in state.clues:
             state.clues[cid] = allowed[cid]
+            state.clue_from[cid] = card["name"]
             new_clues.append(cid)
 
     secret_told = data["revealed_secret"] and unlocked and not npc.secret_revealed
@@ -125,6 +127,7 @@ def talk(state: GameState, llm, npc_id: str, text: str, tone: str | None = None)
         clue = card.get("secret_clue")
         if clue and clue["id"] not in state.clues:
             state.clues[clue["id"]] = clue["text"]
+            state.clue_from[clue["id"]] = card["name"]
             new_clue = clue
             new_clues.append(clue["id"])
 

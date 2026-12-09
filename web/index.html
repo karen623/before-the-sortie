@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>出擊前夜</title>
+<link rel="icon" href="/img/ui/logo.png">
 <style>
   :root {
     --night: #0f1420; --panel: #171e2d; --panel-2: #1e2738; --line: #2c3850;
@@ -37,6 +38,9 @@
               pointer-events: none; }
   #portrait img { max-height: 100%; max-width: 100%; object-fit: contain; filter: drop-shadow(0 0 24px rgba(0,0,0,.6));
                   animation: enter .35s ease-out; }
+  /* 放大的立繪（例如全身坐姿圖）：靠右、從上方對齊，左右完整，只有比畫面高的部分超出下緣；圖檔本身不裁切 */
+  #portrait img.zoom { position: absolute; right: 0; top: 2vh; max-height: none; max-width: none; height: calc(100% * var(--zoom)); }
+  #portrait img.fill { position: absolute; right: 0; bottom: 0; max-height: none; max-width: none; height: calc(100% * var(--zoom)); }
   #portrait img.photo { border-radius: 14px; max-height: 70%; margin-bottom: 26vh;
                         -webkit-mask-image: linear-gradient(0deg, transparent 0%, #000 25%); mask-image: linear-gradient(0deg, transparent 0%, #000 25%); }
   #portrait .ph { font: 600 38vh/1 var(--serif); color: var(--ink); opacity: .08; margin-bottom: 18vh; }
@@ -49,10 +53,15 @@
   .banner { display: flex; align-items: center; gap: 12px; padding: 12px 56px 12px 24px; min-width: 340px;
             background: linear-gradient(90deg, var(--sky-dim), rgba(52,80,122,.35)); border-bottom: 2px solid var(--sky); }
   .banner h1 { font: 600 24px var(--serif); letter-spacing: .2em; margin: 0; color: var(--ink); }
+  .ico { width: 1.15em; height: 1.15em; vertical-align: -.2em; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
+         stroke-linecap: round; stroke-linejoin: round; }
+  .banner .emblem[hidden] { display: none; }
   .banner .emblem { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--lamp); color: var(--lamp); }
+  .banner img.logo { height: 40px; width: auto; filter: drop-shadow(0 0 6px rgba(0,0,0,.5)); }
+  .home-head { display: inline-flex; flex-direction: column; align-items: center; }   /* 徽章對齊標題的正中間 */
+  .home-head h1 { margin-right: -.25em; }   /* 抵銷最後一個字後面的字距，標題才真的置中 */
+  .home-logo { display: block; height: clamp(110px, 18vh, 170px); width: auto; margin-bottom: 18px; filter: drop-shadow(0 0 18px rgba(0,0,0,.6)); }
   .top-right { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding-top: 8px; }
-  .prompt { background: var(--glass); padding: 4px 22px 4px 18px; font-size: 14px; color: var(--muted); border-left: 3px solid var(--sky);
-            margin-right: 24px; }
   #faces { display: flex; gap: 6px; padding: 6px 24px 6px 14px; background: var(--glass); clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); }
   .face { width: 52px; height: 52px; padding: 0; border-radius: 4px; overflow: hidden; border: 2px solid var(--line); background: var(--panel-2) center top / cover;
           font: 600 20px var(--serif); display: grid; place-items: center; position: relative; }
@@ -119,7 +128,7 @@
   #plate dt { color: var(--sky); }
   #plate dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   #plate dd.wide { grid-column: span 3; text-align: left; }
-  .hearts { color: var(--lamp); letter-spacing: 2px; }
+  .hearts { color: var(--lamp); display: inline-flex; gap: 2px; }
   .hearts i { color: var(--line); font-style: normal; }
   .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 4px; }
   .bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--lamp-dim), var(--lamp)); }
@@ -132,7 +141,17 @@
          background: linear-gradient(0deg, rgba(15,20,32,.95), rgba(15,20,32,.7)); border-top: 1px solid var(--line); }
   #bar .spacer { flex: 1; }
   #bar button { padding: 4px 10px; font-size: 13px; }
+  .home-music { position: absolute; top: 16px; right: 20px; z-index: 1; padding: 4px 10px; font-size: 13px; }
 
+  #banner-home { cursor: pointer; }
+  #banner-home:hover h1 { color: var(--lamp); }
+  #banner-home:focus-visible { outline: 2px solid var(--sky); outline-offset: -2px; }
+  /* 離開確認視窗 */
+  .confirm { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(5,8,14,.7); }
+  .confirm[hidden] { display: none; }
+  .confirm > div { width: min(420px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px 22px 18px; }
+  .confirm h3 { font: 600 20px var(--serif); color: var(--ink); margin: 0 0 8px; letter-spacing: .08em; }
+  .confirm p { color: var(--muted); margin: 0 0 18px; font-size: 14px; line-height: 1.6; }
   .ending { position: fixed; inset: 0; background: rgba(5,8,14,.85); display: none; place-items: center; z-index: 10; }
   .ending.show { display: grid; }
   .ending > div { max-width: 520px; background: var(--panel); border: 1px solid var(--lamp-dim); border-radius: 14px; padding: 28px; }
@@ -147,7 +166,6 @@
     #top { position: relative; flex-direction: column; order: 0; }
     .banner { min-width: 0; width: 100%; }
     .top-right { margin: 0; align-items: stretch; width: 100%; }
-    .prompt { margin: 0 12px; }
     #portrait { position: relative; right: auto; height: 36vh; width: 100%; order: 1; }
     #portrait .ph { font-size: 22vh; margin-bottom: 4vh; }
     #portrait img.photo { margin-bottom: 0; max-height: 100%; }
@@ -190,24 +208,59 @@
   .chips.cards label span { height: 100%; padding: 8px 12px; }
   .chips.cards b { display: block; }
   .chips.cards em { font-style: normal; font-size: 12px; color: var(--muted); }
+  .recruits { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .recruits label { cursor: pointer; }
+  .recruits input { position: absolute; opacity: 0; pointer-events: none; }
+  .recruits span { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
+                   background: var(--glass-2) center / cover; font-size: 13px; color: var(--muted); }
+  .recruits input:checked + span { border: 2px solid var(--lamp); box-shadow: 0 0 10px rgba(224,166,74,.35); }
+  .recruits input:focus-visible + span { outline: 2px solid var(--sky); }
+  .recruit-info { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 6px;
+                  background: var(--glass-2); font-size: 13px; line-height: 1.6; }
+  .recruit-info img { width: 96px; height: 120px; object-fit: cover; object-position: top; }
+  .recruit-info b { font-size: 16px; color: var(--ink); }
+  .recruit-info .meta { color: var(--sky); margin: 2px 0 4px; }
+  .recruit-info p { margin: 0 0 4px; color: var(--muted); }
+  .recruit-info p em { font-style: normal; color: var(--lamp); margin-right: 6px; }
+  .recruit-info[hidden] { display: none; }
+  details.custom summary { cursor: pointer; color: var(--sky); font-size: 13px; letter-spacing: .08em; }
+  details.custom[open] summary { margin-bottom: 12px; }
+  details.custom > .field + .field { margin-top: 14px; }
   #home-error { color: var(--danger); min-height: 1em; margin: 0; font-size: 14px; }
   .home-actions { display: flex; gap: 10px; }
   .home-actions button { flex: 1; padding: 11px; font-size: 16px; }
   .me dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; }
   .me dt { color: var(--sky); }
   .me dd { margin: 0; }
+  .me .me-face { width: 72px; height: 72px; border-radius: 6px; border: 1px solid var(--line); }
   @media (max-width: 900px) { .home-wrap { grid-template-columns: 1fr; gap: 24px; padding: 32px 16px; } .chips.cards { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
+<!-- 圖示：自己畫的線條 SVG（不用 emoji，各平台看起來一致）。用法：icon("search") -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 11a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v10H5z"/><path d="M9 6V3.5h6V6"/><path d="M8.5 14h7v4h-7z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.8"/><path d="m21 16-5-5-10 9"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4.2l2.6 1.8"/><path d="M5 3.5 2.5 6M19 3.5 21.5 6"/></symbol>
+  <symbol id="i-syringe" viewBox="0 0 24 24"><path d="m17 3 4 4M19 5l-3 3"/><path d="M15 6 18 9 9 18H6v-3z"/><path d="m11 10 1.5 1.5M8.5 12.5 10 14"/><path d="M6 18 3 21"/></symbol>
+  <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M2.5 16h19v2.5h-19z"/><path d="M12 8v3"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14a5 5 0 0 1 4.5 5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="M9 11h6M9 15h4"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18M8 21h8M4 7h16"/><path d="M6 7 3 14a3 3 0 0 0 6 0zM18 7l-3 7a3 3 0 0 0 6 0z"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5.5L20 3.5V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-swords" viewBox="0 0 24 24"><path d="M14 16 4 6V3h3l10 10"/><path d="m12 18 6-6M16 16l4 4M18.5 21.5l3-3"/><path d="M10 16 20 6V3h-3L7 13"/><path d="m12 18-6-6M8 16l-4 4M5.5 21.5l-3-3"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 20.5S3.5 15 3.5 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8.5 2.3c0 5.7-8.5 11.2-8.5 11.2z"/></symbol>
+</svg>
 <div id="screen">
   <div id="bg"></div>
   <div id="portrait"></div>
 
   <header id="top">
-    <div class="banner slant"><span class="emblem">⚔</span><h1>出擊前夜</h1></div>
+    <div class="banner slant" id="banner-home" role="button" tabindex="0" title="回首頁"><img class="logo" src="/img/ui/logo.png" alt="" onerror="this.nextElementSibling.hidden = false; this.remove()"><span class="emblem" hidden><svg class="ico"><use href="#i-swords"/></svg></span><h1>出擊前夜</h1></div>
     <div class="top-right">
-      <div class="prompt" id="prompt">選擇要交談的對象</div>
       <div id="faces"></div>
     </div>
   </header>
@@ -239,7 +292,7 @@
       <div id="clues"></div>
     </section>
     <section class="pane" id="pane-vol">
-      <h3>🤝 志願兵團 <span id="vol-count"></span></h3>
+      <h3><svg class="ico"><use href="#i-users"/></svg> 志願兵團 <span id="vol-count"></span></h3>
       <div id="volunteers"></div>
       <div class="vol-tools">
         <button id="copy-code" title="把你的角色分享給好友">複製我的分享碼</button>
@@ -256,7 +309,8 @@
       </div>
     </section>
     <section class="pane" id="pane-accuse">
-      <h3>⚖️ 指認犯人（30 分鐘）</h3>
+      <h3><svg class="ico"><use href="#i-scale"/></svg> 指認犯人（30 分鐘）</h3>
+      <p class="stat" id="accuse-note"></p>
       <select id="suspect"></select>
       <div class="stat">勾選要提出的證據：</div>
       <div id="evidence"></div>
@@ -271,20 +325,25 @@
   </div>
 
   <footer id="bar">
-    <span class="stat">⏰ <b id="clock">21:00</b></span>
+    <span class="stat"><svg class="ico"><use href="#i-clock"/></svg> <b id="clock">21:00</b></span>
     <span class="stat">剩餘行動 <b id="actions">16</b></span>
     <span class="stat" id="items"></span>
     <span class="stat" id="fluid"></span>
     <span class="stat" id="img-status"></span>
     <span class="spacer"></span>
+    <button class="music-toggle" title="背景音樂">音樂</button>
     <button id="home-open">回首頁</button>
     <button id="restart">重新開始</button>
   </footer>
 </div>
 <div id="home" hidden>
+  <button class="music-toggle home-music" title="背景音樂">音樂</button>
   <div class="home-wrap">
     <div class="home-title">
-      <h1>出擊前夜</h1>
+      <div class="home-head">
+        <img class="home-logo" src="/img/ui/logo.png" alt="" onerror="this.remove()">
+        <h1>出擊前夜</h1>
+      </div>
       <div class="tag">脊髓液失竊案｜21:00～05:00</div>
       <p>明天清晨五點，飛艇就要出發。作戰會議期間，醫療帳篷裡的脊髓液全部被偷了。</p>
       <p>你是一名剛加入調查兵團的志願兵。在天亮之前和營地裡的每個人談話、搜索線索，找出犯人。</p>
@@ -299,13 +358,17 @@
         </div>
       </div>
       <form class="home-body" id="home-form" hidden autocomplete="off">
+        <div class="field"><span>選擇志願兵<small>選好後可以改名字和理由</small></span><div class="recruits" id="opt-recruit"></div></div>
+        <div class="recruit-info" id="recruit-info" hidden></div>
         <label class="field"><span>姓名<small>10 字以內</small></span><input type="text" name="name" maxlength="10" required></label>
-        <div class="field"><span>稱呼方式</span><div class="chips" id="opt-pronoun"></div></div>
-        <div class="field"><span>出身<small>會影響每個角色一開始對你的態度</small></span><div class="chips" id="opt-origin"></div></div>
-        <div class="field"><span>兵科</span><div class="chips cards" id="opt-class"></div></div>
-        <div class="field"><span>性格<small>決定你預設的說話語氣</small></span><div class="chips" id="opt-personality"></div></div>
-        <label class="field"><span>外觀描述<small>選填，用來生成頭像</small></span><textarea name="appearance" rows="2" maxlength="80" placeholder="例如：黑色短髮、左臉有一道疤"></textarea></label>
         <label class="field"><span>加入兵團的理由<small>選填，30 字以內</small></span><input type="text" name="reason" maxlength="30" placeholder="想守護重要的人"></label>
+        <details class="custom" id="home-custom"><summary>自訂出身、兵科、性格與外觀</summary>
+          <div class="field"><span>稱呼方式</span><div class="chips" id="opt-pronoun"></div></div>
+          <div class="field"><span>出身<small>會影響每個角色一開始對你的態度</small></span><div class="chips" id="opt-origin"></div></div>
+          <div class="field"><span>兵科<small>就是你的初始能力</small></span><div class="chips cards" id="opt-class"></div></div>
+          <div class="field"><span>性格<small>決定你預設的說話語氣</small></span><div class="chips" id="opt-personality"></div></div>
+          <label class="field"><span>外觀描述<small>選填，自訂角色用來生成頭像</small></span><textarea name="appearance" rows="2" maxlength="80" placeholder="例如：黑色短髮、左臉有一道疤"></textarea></label>
+        </details>
         <p id="home-error"></p>
         <div class="home-actions">
           <button class="primary" type="submit" id="home-go">出擊</button>
@@ -315,9 +378,15 @@
     </div>
   </div>
 </div>
+<div class="confirm" id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div><h3 id="confirm-title">要離開遊戲、回到首頁嗎？</h3>
+    <p>目前的進度會保留，之後在首頁按「以這個角色出擊」就能繼續。</p>
+    <div class="home-actions"><button class="primary" id="confirm-yes">回首頁</button><button id="confirm-no">繼續遊戲</button></div></div>
+</div>
 <div class="ending" id="ending"><div><img id="end-img" alt="" hidden><h3 id="end-title"></h3><p id="end-text"></p>
   <p class="stat" id="end-clues"></p><button class="primary" onclick="api('/api/new', {}, true)">再玩一次</button></div></div>
 
+<audio id="bgm" src="/audio/bgm.mp3" loop preload="auto"></audio>
 <script>
 let state = null;
 let tab = "talk";       // 目前的分頁（只是畫面狀態，不影響遊戲規則）
@@ -333,6 +402,11 @@ const avatar = (url, name, big) => url
   ? `<img class="avatar${big ? " lg" : ""}" src="${esc(url)}" alt="">`
   : `<span class="avatar${big ? " lg" : ""}">${esc((name || "?").slice(0, 1))}</span>`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const icon = (name) => `<svg class="ico"><use href="#i-${name}"/></svg>`;
+// 伺服器送來的訊息（終端機版也共用）開頭會有 emoji：網頁上先跳脫，再換成對應的 SVG 圖示
+const EMOJI_ICONS = [["🔎", "search"], ["🔍", "search"], ["🎒", "bag"], ["✅", "check"], ["🖼️", "image"], ["🖼", "image"], ["⏰", "clock"],
+  ["💉", "syringe"], ["🪖", "helmet"], ["🤝", "users"], ["⚠️", "alert"], ["⚠", "alert"], ["📋", "clipboard"], ["⚖️", "scale"], ["⚖", "scale"]];
+const rich = (s) => EMOJI_ICONS.reduce((h, [e, name]) => h.split(e).join(icon(name)), esc(s));
 
 async function api(path, body, resetLog) {
   const busy = path === "/api/talk";
@@ -347,7 +421,7 @@ async function api(path, body, resetLog) {
       log.push({kind: "error", text: "⚠️ " + SERVER_HINT}); renderLog(); return;
     }
     if (data.error) {
-      if (!$("home").hidden) $("home-error").textContent = "⚠️ " + data.error;
+      if (!$("home").hidden) $("home-error").innerHTML = icon("alert") + " " + esc(data.error);
       log.push({kind: "error", text: "⚠️ " + data.error}); renderLog(); return;
     }
     if (resetLog) log.length = 0;
@@ -392,7 +466,7 @@ function frontCut(img, turnaround) {
     for (let y = y0; y < y0 + 10; y++) for (let x = x0; x < x0 + 10; x++) { const i = (y * w + x) * 4; r += px[i]; gg += px[i + 1]; b += px[i + 2]; }
     return [r / 100, gg / 100, b / 100];
   };
-  if ([0, w - 1, (h - 1) * w, h * w - 1].every((k) => px[k * 4 + 3] === 0)) return img.src;   // 已經去背的 png：直接用
+  if ([0, w - 1].every((k) => px[k * 4 + 3] === 0)) return img.src;   // 已經去背的 png（上方兩角透明；半身圖下緣會碰到身體）：直接用
   const green = [corner(2, 2), corner(w - 12, 2), corner(2, h - 12), corner(w - 12, h - 12)].every(([r, gg, b]) => gg > r + 40 && gg > b + 40);
   if (!green && !turnaround) return null;                    // 一般圖片：直接顯示原圖
   if (green) {
@@ -460,11 +534,13 @@ function nameOf(id) {
 let shownPortrait = "";
 function renderPortrait() {
   const id = focusId(), url = figureOf(id), p = url && portraits[url];
-  const key = id + "|" + (p && p.src || "");
+  const person = state.people.find((x) => x.id === id);
+  const zoom = (id === "player" ? state.player_zoom : person && person.zoom) || 1;
+  const key = id + "|" + (p && p.src || "") + "|" + zoom;
   if (key === shownPortrait) return;
   shownPortrait = key;
   $("portrait").innerHTML = p && p.src
-    ? `<img class="${p.cut ? "" : "photo"}" src="${esc(p.src)}" alt="">`
+    ? `<img class="${p.cut ? (zoom > 1 ? "zoom" : zoom < 1 ? "fill" : "") : "photo"}" style="--zoom:${+zoom}" src="${esc(p.src)}" alt="">`
     : `<div class="ph">${esc(nameOf(id).slice(0, 1))}</div>`;
 }
 
@@ -474,18 +550,17 @@ function renderFaces() {
                 { id: "player", name: s.player.name, url: s.player_avatar || s.player_figure, me: true }];
   $("faces").innerHTML = list.map((x) => {
     const p = x.url && portraits[x.url];
-    const pic = p && p.src ? `style="background-image:url('${esc(p.src)}');background-size:${p.cut ? "260%" : "cover"}"` : "";
+    const pic = p && p.src ? `style="background-image:url('${esc(p.src)}');background-size:${p.cut && !/-face\./.test(x.url) ? "260%" : "cover"}"` : "";
     return `<button class="face${x.id === f ? " on" : ""}" title="${esc(x.name)}${x.me ? "（你）" : ""}" ${pic}
-      ${s.talking ? "disabled" : ""} onclick="choose('${x.id}')">${pic ? "" : esc(x.name.slice(0, 1))}${x.vol ? '<span class="tag">🤝</span>' : ""}</button>`;
+      ${s.talking ? "disabled" : ""} onclick="choose('${x.id}')">${pic ? "" : esc(x.name.slice(0, 1))}${x.vol ? '<span class="tag">' + icon("users") + '</span>' : ""}</button>`;
   }).join("");
-  $("prompt").textContent = s.talking ? `正在和${s.talking.name}談話` : s.people.length ? "選擇要交談的對象" : "這裡沒有人";
 }
 
 function choose(id) { chosen = id; render(); }
 
 function hearts(aff) {
   const n = Math.max(0, Math.min(5, Math.round(aff / 20)));
-  return `<span class="hearts">${"♥".repeat(n)}<i>${"♥".repeat(5 - n)}</i></span>`;
+  return `<span class="hearts">${icon("heart").repeat(n)}<i>${icon("heart").repeat(5 - n)}</i></span>`;
 }
 
 function renderPlate() {
@@ -529,9 +604,9 @@ function render() {
   renderHome();
   $("clock").textContent = s.clock;
   $("actions").textContent = s.actions_left;
-  $("items").textContent = s.items.length ? "🎒 " + s.items.join("、") : "";
-  $("fluid").textContent = s.fluid_found ? "✅ 已找回脊髓液" : "";
-  $("img-status").textContent = s.images.pending ? `🖼️ 生圖中，還有 ${s.images.pending} 張` : (s.images.message ? "🖼️ " + s.images.message : "");
+  $("items").innerHTML = s.items.length ? icon("bag") + " " + esc(s.items.join("、")) : "";
+  $("fluid").innerHTML = s.fluid_found ? icon("check") + " 已找回脊髓液" : "";
+  $("img-status").innerHTML = s.images.pending ? `${icon("image")} 生圖中，還有 ${s.images.pending} 張` : (s.images.message ? icon("image") + " " + esc(s.images.message) : "");
   s.people.forEach((p) => { avatars[p.id] = p.avatar; loadPortrait(p.figure || p.avatar); loadPortrait(p.avatar); });
   loadPortrait(s.player_figure || s.player_avatar);
   if (s.player_avatar) loadPortrait(s.player_avatar);
@@ -553,20 +628,21 @@ function render() {
     row = `${avatar(s.talking.avatar, s.talking.name, true)}<span class="stat">正在和 <b>${esc(s.talking.name)}</b> 說話，還能說 ${s.talking.turns_left} 句</span>
            <button onclick="api('/api/talk/end', {})">結束對話</button>`;
   } else if (!s.ending) {
-    row = s.people.map((p) => `<button class="person" onclick="api('/api/talk/start', {npc: '${p.id}'})">${avatar(p.avatar, p.name)}和${esc(p.name)}談話${p.volunteer ? " 🤝" : ""}<span class="aff">♥${p.affinity}</span></button>`).join("")
-        + `<button onclick="api('/api/search', {})">🔍 搜索這裡</button>`;
+    row = s.people.map((p) => `<button class="person" onclick="api('/api/talk/start', {npc: '${p.id}'})">${avatar(p.avatar, p.name)}和${esc(p.name)}談話${p.volunteer ? " " + icon("users") : ""}<span class="aff">${icon("heart")}${p.affinity}</span></button>`).join("")
+        + `<button onclick="api('/api/search', {})">${icon("search")} 搜索這裡</button>`;
   }
   $("actions-row").innerHTML = row;
   $("text").disabled = $("send").disabled = !s.talking;
   $("text").placeholder = s.talking ? `對${s.talking.name}說……` : "先選一個人談話（每次對話 30 分鐘，最多 5 句）";
 
   $("clue-count").textContent = s.clues.length ? `(${s.clues.length})` : "";
-  $("clues").innerHTML = s.clues.map((c) => `<div class="clue"><b>${c.id}</b>${esc(c.text)}</div>`).join("") || '<p class="stat">還沒有線索。和大家談話、搜索地點就能找到線索。</p>';
+  $("clues").innerHTML = s.clues.map((c) => `<div class="clue"><b>${esc(c.from || "線索")}</b>${esc(c.text)}</div>`).join("") || '<p class="stat">還沒有線索。和大家談話、搜索地點就能找到線索。</p>';
   const picked = new Set([...document.querySelectorAll("#evidence input:checked")].map((x) => x.value));
   $("suspect").innerHTML = s.suspects.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
-  $("evidence").innerHTML = s.clues.map((c) => `<label class="ev-pick" title="${esc(c.text)}"><input type="checkbox" value="${c.id}" ${picked.has(c.id) ? "checked" : ""}> ${c.id} <span class="stat">${esc(c.text.slice(0, 24))}…</span></label>`).join("")
+  $("evidence").innerHTML = s.clues.map((c) => `<label class="ev-pick" title="${esc(c.text)}"><input type="checkbox" value="${c.id}" ${picked.has(c.id) ? "checked" : ""}> <b>${esc(c.from || "線索")}</b> <span class="stat">${esc(c.text.slice(0, 24))}…</span></label>`).join("")
     || '<p class="stat">還沒有可以當證據的線索。</p>';
-  $("accuse").disabled = locked;
+  $("accuse").disabled = locked || !!s.accuse_block;   // 能不能指認由伺服器判定，畫面只負責顯示
+  $("accuse-note").innerHTML = s.accuse_block ? icon("alert") + " " + esc(s.accuse_block) : "";
 
   $("ending").classList.toggle("show", !!s.ending);
   if (s.ending) {
@@ -574,7 +650,7 @@ function render() {
     if (s.ending.image) $("end-img").src = s.ending.image;
     $("end-title").textContent = "【" + s.ending.title + "】";
     $("end-text").textContent = s.ending.text;
-    $("end-clues").textContent = `取得線索 ${s.clues.length} 條：` + s.clues.map((c) => c.id).join("、");
+    $("end-clues").textContent = `取得線索 ${s.clues.length} 條`;
   }
   $("vol-count").textContent = `${s.volunteers.length}/${s.max_volunteers}`;
   $("volunteers").innerHTML = s.volunteers.map((v) => `<div class="vol">${avatar(v.avatar, v.name)}<div><b>${esc(v.name)}</b>
@@ -606,14 +682,46 @@ function renderHome() {
     chips("opt-origin", "origin", o.origins);
     chips("opt-class", "class", o.classes);
     chips("opt-personality", "personality", o.personalities);
+    const rs = o.recruits || [];
+    $("opt-recruit").innerHTML = rs.map((r) =>
+      `<label title="${esc(r.full_name)}"><input type="radio" name="recruit" value="${esc(r.id)}"><span ${r.face ? `style="background-image:url('${esc(r.face)}')"` : ""}>${r.face ? "" : esc(r.name)}</span></label>`).join("")
+      + `<label title="自己設定"><input type="radio" name="recruit" value=""><span>自訂</span></label>`;
+    $("opt-recruit").querySelectorAll("input").forEach((x) => x.addEventListener("change", () => pickRecruit(x.value, true)));
+    pickRecruit(rs.length ? rs[0].id : "", true);
   }
   const p = s.player, form = !p || editing;
   $("home-me").hidden = form;
   $("home-form").hidden = !form;
   $("home-cancel").hidden = !p;
   $("home-head").textContent = form ? "建立你的志願兵" : "你的志願兵";
-  if (p) $("home-me-list").innerHTML = [["姓名", `${p.name}（${p.pronoun}）`], ["出身", p.origin], ["兵科", p.class],
-    ["性格", p.personality], ["外觀", p.appearance || "—"], ["理由", p.reason]].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
+  if (p) {
+    const r = recruitOf(p.recruit), cls = (o.classes || []).find((c) => c.id === p.class);
+    $("home-me-list").innerHTML = (s.player_avatar ? `<dt></dt><dd><img class="me-face" src="${esc(s.player_avatar)}" alt=""></dd>` : "")
+      + [["姓名", `${p.name}（${p.pronoun}）`], ["出身", p.origin], ["兵科", p.class + (cls ? `：${cls.desc}` : "")],
+         ["性格", p.personality], ...(r ? [["背景", r.background], ["個性", r.trait]] : [["外觀", p.appearance || "—"]]), ["理由", p.reason]]
+        .map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
+  }
+}
+
+function recruitOf(id) { return id && ((state.options || {}).recruits || []).find((r) => r.id === id); }
+
+// 選預設志願兵：把他的設定填進表單（之後仍可自己改），並顯示背景、個性與初始能力
+function pickRecruit(id, fill) {
+  const f = $("home-form"), r = recruitOf(id), box = $("recruit-info");
+  const radio = [...f.querySelectorAll('input[name="recruit"]')].find((x) => x.value === (id || ""));
+  if (radio) radio.checked = true;
+  box.hidden = !r;
+  $("home-custom").open = !r;
+  if (!r) return;
+  box.innerHTML = `${r.figure ? `<img src="${esc(r.figure)}" alt="">` : "<span></span>"}<div><b>${esc(r.full_name)}</b>
+    <div class="meta">${esc(r.origin)}｜${esc(r.class)}兵｜${esc(r.personality)}</div>
+    <p><em>背景</em>${esc(r.background)}</p><p><em>個性</em>${esc(r.trait)}</p><p><em>初始能力</em>${esc(r.class)}：${esc(r.ability)}</p></div>`;
+  if (!fill) return;
+  for (const key of ["name", "appearance", "reason"]) f.elements[key].value = r[key] || "";
+  for (const key of ["pronoun", "origin", "class", "personality"]) {
+    const x = [...f.querySelectorAll(`input[name="${key}"]`)].find((y) => y.value === r[key]);
+    if (x) x.checked = true;
+  }
 }
 
 $("home-continue").addEventListener("click", () => { entered = true; render(); });
@@ -625,12 +733,22 @@ $("home-new").addEventListener("click", () => {
     const r = [...f.querySelectorAll(`input[name="${key}"]`)].find((x) => x.value === p[key]);
     if (r) r.checked = true;
   }
+  pickRecruit(p.recruit || "", false);
   $("home-go").textContent = "建立並重新開始";
   renderHome();
   f.elements.name.focus();
 });
 $("home-cancel").addEventListener("click", () => { editing = false; $("home-error").textContent = ""; renderHome(); });
-$("home-open").addEventListener("click", () => { entered = false; editing = false; render(); });
+// 回首頁前先確認（左上角標誌和右下角按鈕都會問）；只是切換畫面，不影響這一局的進度
+function askHome() { $("confirm").hidden = false; $("confirm-no").focus(); }
+function closeConfirm() { $("confirm").hidden = true; }
+$("home-open").addEventListener("click", askHome);
+$("banner-home").addEventListener("click", askHome);
+$("banner-home").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); askHome(); } });
+$("confirm-yes").addEventListener("click", () => { closeConfirm(); entered = false; editing = false; render(); });
+$("confirm-no").addEventListener("click", closeConfirm);
+$("confirm").addEventListener("click", (e) => { if (e.target === $("confirm")) closeConfirm(); });   // 點背景也算取消
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("confirm").hidden) closeConfirm(); });
 $("home-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const f = e.target, data = Object.fromEntries(new FormData(f));
@@ -639,6 +757,31 @@ $("home-form").addEventListener("submit", (e) => {
   chosen = null; tab = "talk";
   api("/api/player/create", data, true);
 });
+
+// ---- 背景音樂：小聲循環播放；瀏覽器規定要等玩家第一次點擊或按鍵後才能出聲。開關只存在這台瀏覽器 ----
+const BGM_VOLUME = 0.12;
+let musicOn = localStorage.getItem("bgm") !== "off";
+function renderMusic() {
+  document.querySelectorAll(".music-toggle").forEach((b) => { b.innerHTML = icon("music") + (musicOn ? " 音樂：開" : " 音樂：關"); });
+}
+function playMusic() {
+  const a = $("bgm");
+  if (!musicOn || !a.paused) return;
+  a.volume = 0;
+  a.play().then(() => {        // 慢慢淡入，不要突然出聲
+    const t = setInterval(() => { a.volume = Math.min(BGM_VOLUME, a.volume + 0.01); if (a.volume >= BGM_VOLUME) clearInterval(t); }, 120);
+  }).catch(() => {});
+}
+document.querySelectorAll(".music-toggle").forEach((b) => b.addEventListener("click", (e) => {
+  e.stopPropagation();
+  musicOn = !musicOn;
+  localStorage.setItem("bgm", musicOn ? "on" : "off");
+  if (musicOn) playMusic(); else $("bgm").pause();
+  renderMusic();
+}));
+$("bgm").addEventListener("error", () => document.querySelectorAll(".music-toggle").forEach((b) => { b.hidden = true; }));   // 沒有音樂檔也照常能玩
+for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, playMusic);
+renderMusic();
 
 function renderTabs() {
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
@@ -650,7 +793,7 @@ function renderLog() {
   $("log").innerHTML = log.map((e) => {
     if (e.kind === "player") return `<div class="ev player"><span>${esc(e.text)}</span></div>`;
     if (e.kind === "npc") return `<div class="ev npc">${avatar(avatars[e.npc], e.name)}<div><span class="who">${esc(e.name)}</span><span class="meta">${esc(e.emotion)}｜好感 ${e.affinity[0]} → ${e.affinity[1]}</span><div>${esc(e.text)}</div></div></div>`;
-    return `<div class="ev ${e.kind}">${esc(e.text)}</div>`;
+    return `<div class="ev ${e.kind}">${rich(e.text)}</div>`;
   }).join("");
   $("log").scrollTop = $("log").scrollHeight;
 }
@@ -658,7 +801,7 @@ function renderLog() {
 // 鍵盤：1–5 切換分頁、←→ 切換角色、E 和正在看的角色談話
 const typing = () => ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
 addEventListener("keydown", (e) => {
-  if (!state || !$("home").hidden || typing() || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!state || !$("home").hidden || !$("confirm").hidden || typing() || e.metaKey || e.ctrlKey || e.altKey) return;
   const tabs = ["talk", "move", "clues", "vol", "accuse"];
   if (e.key >= "1" && e.key <= "5") { tab = tabs[+e.key - 1]; renderTabs(); return; }
   if (state.talking || state.ending || state.fate_options) return;

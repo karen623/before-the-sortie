@@ -2,7 +2,7 @@
 import os
 
 from src.engine import load_json, talk
-from src.game import (accuse, decide_fate, fate_options, give_items, new_game, npcs_at,
+from src.game import (accuse, accuse_block, decide_fate, fate_options, give_items, new_game, npcs_at,
                       search, time_up)
 from src.llm import LLMClient, LLMConfig
 
@@ -25,13 +25,16 @@ def test_all_characters_loaded():
 
 def test_medic_sees_paint_immediately():
     state, _ = setup("醫療")
-    assert any("C02" in line for line in search(state, "medical"))
+    search(state, "medical")
+    assert "C02" in state.clues and state.clue_from["C02"] == "醫療帳篷"
 
 
 def test_others_need_second_look():
     state, _ = setup("偵查")
-    assert not any("C02" in line for line in search(state, "medical"))
-    assert any("C02" in line for line in search(state, "medical"))
+    search(state, "medical")
+    assert "C02" not in state.clues
+    search(state, "medical")
+    assert "C02" in state.clues
 
 
 def test_scout_bonus_action():
@@ -72,26 +75,48 @@ def test_supply_ship_needs_leads():
     search(state, "port")
     assert "C07" not in state.clues
     state.clues.update({"C11": "x", "C10": "x"})
-    assert not any("C07" in line for line in search(state, "port"))   # 兩條還不夠
+    search(state, "port")
+    assert "C07" not in state.clues   # 兩條還不夠
     state.clues["C04"] = "x"
-    assert any("C07" in line for line in search(state, "port"))
+    lines = search(state, "port")
+    assert "C07" in state.clues and state.clue_from["C07"] == state.locations["port"]["name"]
+    assert any(state.locations["port"]["name"] in line for line in lines)
     assert "fluid_found" in state.flags
 
 
 def test_engineer_needs_one_lead():
     state, _ = setup("技術")
     state.clues.update({"C11": "x", "C10": "x"})
-    assert any("C07" in line for line in search(state, "port"))
+    lines = search(state, "port")
+    assert "C07" in state.clues and state.clue_from["C07"] == state.locations["port"]["name"]
+    assert any(state.locations["port"]["name"] in line for line in lines)
+
+
+def test_accuse_needs_enough_clues():
+    """線索少於 min_clues_to_accuse 時不能指認：不算對也不算錯，不會進結局。"""
+    state, _ = setup()
+    need = state.endings["min_clues_to_accuse"]
+    assert need == 6 and len(state.clues) == 1
+    for suspect in ("magath", "annie"):
+        result = accuse(state, suspect, ["C01"])
+        assert result["status"] == "locked" and "6" in result["text"]
+    assert state.ending is None and "fluid_found" not in state.flags
+    state.clues.update({c: "x" for c in ("C02", "C03", "C04", "C09")})   # 5 條：還差 1 條
+    assert accuse_block(state)
+    state.clues["C05"] = "x"                                              # 6 條：可以指認
+    assert accuse_block(state) is None
 
 
 def test_accuse_paths():
     state, _ = setup()
+    state.clues.update({c: "x" for c in ("C03", "C04", "C08", "C09", "C10")})   # 先湊滿 6 條線索
     assert accuse(state, "magath", ["C01"])["status"] == "not_enough"
     state.clues.update({"C02": "x", "C05": "x"})
     assert accuse(state, "magath", ["C02", "C05"])["status"] == "correct"
     assert "fluid_found" in state.flags
 
     state, _ = setup()
+    state.clues.update({c: "x" for c in ("C03", "C04", "C08", "C09", "C10")})
     assert accuse(state, "annie", [])["status"] == "wrong"
     assert state.ending["key"] == "infighting" and "亞妮" in state.ending["text"]
 

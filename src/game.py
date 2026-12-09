@@ -8,6 +8,7 @@ from .volunteers import build_cards, people_entry
 
 DATA = "data"
 OPENING_CLUE = ("C01", "被撬開的藥品箱，旁邊畫有耶格爾派的標記")
+OPENING_PLACE = "medical"   # 開場線索是在醫療帳篷看到的
 SCOUT_BONUS = 1   # 偵查兵多一次行動
 
 
@@ -24,6 +25,7 @@ def new_game(world: dict, player: dict, embedder=None, data_dir: str = DATA,
     add_volunteers(state, volunteers or [], data_dir)
     state.endings = load_json(os.path.join(data_dir, "endings.json"))
     state.clues[OPENING_CLUE[0]] = OPENING_CLUE[1]
+    state.clue_from[OPENING_CLUE[0]] = state.locations.get(OPENING_PLACE, {}).get("name", "")
     if player.get("class") == "偵查":
         state.bonus_actions = SCOUT_BONUS
     return state
@@ -110,6 +112,7 @@ def search(state: GameState, loc_id: str) -> list[str]:
             continue
         if rule.get("clue"):
             state.clues[rule["clue"]] = rule["text"]
+            state.clue_from[rule["clue"]] = loc["name"]
         if rule.get("item"):
             state.items.append(rule["item"])
             state.flags.add(f"got:{rule['item']}")
@@ -121,12 +124,23 @@ def search(state: GameState, loc_id: str) -> list[str]:
                        "found": [r.get("clue") or r.get("item") or r.get("flag") for r in found]})
     if not found:
         return [loc.get("nothing", "沒有新發現。")]
-    return [(f"🔎 線索 {r['clue']}：" if r.get("clue") else "🎒 " if r.get("item") else "") + r["text"] for r in found]
+    return [(f"🔎 新線索（{loc['name']}）：" if r.get("clue") else "🎒 " if r.get("item") else "") + r["text"] for r in found]
+
+
+def accuse_block(state: GameState) -> str | None:
+    """線索太少時不能指認（data/endings.json 的 min_clues_to_accuse）；可以指認時回傳 None。"""
+    need, have = state.endings.get("min_clues_to_accuse", 0), len(state.clues)
+    if have < need:
+        return f"線索還不夠，現在還不能指認犯人：至少要有 {need} 條線索（目前 {have} 條）。"
+    return None
 
 
 def accuse(state: GameState, suspect_id: str, evidence: list[str]) -> dict:
-    """指認犯人。正確且證據足夠 → 找回脊髓液；證據不足 → 被反駁；指錯人 → 內鬨結局。"""
+    """指認犯人。線索太少 → 不能指認；正確且證據足夠 → 找回脊髓液；證據不足 → 被反駁；指錯人 → 內鬨結局。"""
     cfg = state.endings
+    blocked = accuse_block(state)
+    if blocked:
+        return {"status": "locked", "text": blocked}
     valid = [c for c in evidence if c in state.clues and c in cfg["evidence_clues"]]
     row = {"type": "accuse", "time": state.clock(), "suspect": suspect_id, "evidence": evidence, "valid": valid}
     if suspect_id != cfg["culprit"]:

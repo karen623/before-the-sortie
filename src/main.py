@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .engine import GameState, load_json, save_log, talk
-from .game import (accuse, decide_fate, fate_options, give_items, new_game, npcs_at,
+from .game import (accuse, accuse_block, decide_fate, fate_options, give_items, new_game, npcs_at,
                    search, suspect_ids, time_up)
 from .llm import LLMClient, load_config
 from .memory import load_embedder
@@ -119,6 +119,10 @@ def visit(state: GameState, llm, loc_id: str):
 
 def accuse_flow(state: GameState) -> bool:
     """指認犯人。回傳 True 代表遊戲進入結局。"""
+    blocked = accuse_block(state)
+    if blocked:
+        print(f"\n{blocked}")
+        return False
     suspects = suspect_ids(state)
     print("\n⚖️ 你認為誰是犯人？（直接按 Enter 取消）")
     idx = ask("嫌疑人", [state.npcs[n].card["name"] for n in suspects])

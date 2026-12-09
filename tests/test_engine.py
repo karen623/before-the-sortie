@@ -92,6 +92,7 @@ def test_public_clue():
     state, llm = new_game()
     r = talk(state, llm, "hange", "作戰會議的時候有誰缺席或離席嗎？")
     assert r["new_clues"] == ["C11"] and "C11" in state.clues
+    assert state.clue_from["C11"] == "韓吉"   # 畫面上顯示「從誰那裡聽到」，不顯示編號
     r = talk(state, llm, "hange", "再說一次開會的事")
     assert r["new_clues"] == []          # 同一條線索不重複登記
 

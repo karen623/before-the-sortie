@@ -13,13 +13,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .engine import load_json, talk
-from .game import (accuse, add_volunteers, decide_fate, fate_options, give_items, new_game, npcs_at,
+from .game import (accuse, accuse_block, add_volunteers, decide_fate, fate_options, give_items, new_game, npcs_at,
                    search, suspect_ids, time_up)
 from .images import (PERSONAL_DIR, STATIC_DIR, ImageWorker, client_from_env, find, load_art,
                      person_job, person_name, static_jobs)
 from .llm import LLMClient, load_config
 from .memory import load_embedder
-from .player import CLASSES, ORIGINS, PERSONALITIES, PRONOUNS, load_saved_player, save_player
+from .player import CLASSES, ORIGINS, PERSONALITIES, PRONOUNS, load_recruits, load_saved_player, save_player
 from .volunteers import (VolunteerError, add_volunteer, export_code, export_data, load_config as load_vol_config,
                          clean, load_volunteers, parse, remove_volunteer, volunteer_id)
 
@@ -27,9 +27,10 @@ PORT = int(os.getenv("PORT", "8000"))   # 預設 8000；同時開兩個時可以
 TALK_TURNS = 5
 ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "web" / "index.html"
-STATIC_IMG = re.compile(r"^/img/(characters|locations|endings)/([\w-]+\.(?:png|jpg|webp|mp4))$")
+STATIC_IMG = re.compile(r"^/img/(characters|locations|endings|ui)/([\w-]+\.(?:png|jpg|webp|mp4))$")
 PERSONAL_IMG = re.compile(r"^/myimg/([\w-]+\.(?:png|jpg|webp))$")
-IMG_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4"}
+AUDIO = re.compile(r"^/audio/([\w-]+\.mp3)$")    # 背景音樂：web/audio/bgm.mp3
+IMG_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".mp3": "audio/mpeg"}
 CHARS = os.path.join(STATIC_DIR, "characters")
 TURNAROUND = "-turnaround"     # 多角度設定圖（正面、側面、背面……排成一列），畫面上的立繪取第一格（正面）
 
@@ -41,6 +42,7 @@ def _url(path: str | None, prefix: str) -> str | None:
     return f"{prefix}{os.path.basename(path)}?v={int(os.path.getmtime(path))}"
 
 
+RECRUITS = load_recruits()
 PLAYER_OPTIONS = {               # 首頁建立角色的選項（和終端機版相同）
     "pronouns": PRONOUNS, "origins": ORIGINS, "personalities": PERSONALITIES,
     "classes": [{"id": k, "desc": v} for k, v in CLASSES.items()],
@@ -82,7 +84,9 @@ class Session:
             return
 
         def work():
-            jobs = [person_job("player", f"你的頭像", self.player, self.art, self.llm)] if with_player else []
+            # 選了預設志願兵的玩家已經有畫好的圖，不另外生成頭像
+            mine = with_player and not self.player.get("recruit")
+            jobs = [person_job("player", f"你的頭像", self.player, self.art, self.llm)] if mine else []
             jobs += [person_job(volunteer_id(v), f"{v['name']}的頭像", v, self.art, self.llm) for v in volunteers]
             self.images.submit(jobs)
         threading.Thread(target=work, daemon=True).start()
@@ -105,6 +109,14 @@ class Session:
         path = os.path.join(STATIC_DIR, "locations", key + ".mp4")
         return _url(path if os.path.exists(path) else None, "/img/locations/")
 
+    def zoom(self, char_id: str) -> float:
+        """立繪縮放倍數（data/art.json 的 portrait_zoom，以畫面高度為準）：
+        大於 1 是全身圖放大後只露出上半身；小於 1 是本來就只有半身的小圖，貼齊畫面底部顯示。"""
+        try:
+            return max(0.5, min(3.0, float(self.art.get("portrait_zoom", {}).get(char_id, 1))))
+        except (TypeError, ValueError):
+            return 1.0
+
     def home_image(self) -> str | None:
         """首頁背景：web/img/locations/home.jpg（或 png／webp），沒有就用醫療帳篷。"""
         return self.scene_image("locations", "home") or self.scene_image("locations", "medical")
@@ -113,9 +125,32 @@ class Session:
         return _url(find(os.path.join(STATIC_DIR, kind), key), f"/img/{kind}/")
 
     # ---- 回傳給畫面的狀態 ----
+    def options(self) -> dict:
+        """首頁建立角色的選項，加上預設志願兵（附立繪、頭像和兵科能力說明）。"""
+        recruits = [{**r, "ability": CLASSES.get(r["class"], ""), "figure": self.figure("recruit-" + r["id"]),
+                     "face": _url(find(CHARS, f"recruit-{r['id']}-face"), "/img/characters/")} for r in RECRUITS]
+        return {**PLAYER_OPTIONS, "recruits": recruits}
+
+    def player_look(self) -> str:
+        """玩家的立繪 id：選了預設志願兵就用他的圖；自訂角色要放 web/img/characters/player.png 才有立繪，沒有就只顯示名字。"""
+        rid = self.player.get("recruit") if self.player else None
+        if rid and self.figure("recruit-" + rid):
+            return "recruit-" + rid
+        return "player"
+
+    def player_avatar(self) -> str | None:
+        """玩家頭像：預設志願兵用畫好的臉；自訂角色用生成的頭像（個人資料，在 saves/img/）。"""
+        look = self.player_look()
+        if look != "player":
+            return _url(find(CHARS, look + "-face"), "/img/characters/")
+        return _url(find(PERSONAL_DIR, person_name("player", self.player)), "/myimg/")
+
     def create_player(self, data: dict) -> list:
         """首頁建立角色：和好友的角色檔用同一套檢查（過濾文字、選項必須是遊戲裡的選項），存檔後重新開局。"""
         player = clean(data)
+        rid = data.get("recruit")
+        if isinstance(rid, str) and rid in {r["id"] for r in RECRUITS}:   # 只接受 recruits.json 裡有的編號
+            player["recruit"] = rid
         save_player(player)
         self.reset()
         return [{"kind": "system", "text": f"🪖 志願兵{player['name']}報到。"}]
@@ -123,16 +158,17 @@ class Session:
     def snapshot(self, events=None) -> dict:
         s = self.state
         if s is None:                # 首頁：只回傳建立角色需要的選項
-            return {"player": None, "options": PLAYER_OPTIONS, "home_image": self.home_image(),
+            return {"player": None, "options": self.options(), "home_image": self.home_image(),
                     "images": self.images.status(), "events": events or []}
         vol_ids = {volunteer_id(v) for v in self.volunteers}
         return {
             "player": s.player,
-            "options": PLAYER_OPTIONS,
+            "options": self.options(),
             "home_image": self.home_image(),
-            "player_avatar": _url(find(PERSONAL_DIR, person_name("player", self.player)), "/myimg/"),
-            # 玩家的立繪：放 web/img/characters/player.png（或 player-turnaround.png）就會用它
-            "player_figure": self.figure("player"),
+            "player_avatar": self.player_avatar(),
+            # 玩家的立繪：預設志願兵的圖；自訂角色可放 web/img/characters/player.png
+            "player_figure": self.figure(self.player_look()),
+            "player_zoom": self.zoom(self.player_look()),
             "share_code": export_code(self.player),
             "share_file": export_data(self.player),
             "clock": s.clock(),
@@ -145,14 +181,17 @@ class Session:
             "people": [{"id": n, "name": s.npcs[n].card["name"], "full_name": s.npcs[n].card.get("full_name", s.npcs[n].card["name"]),
                         "affinity": s.npcs[n].affinity,
                         "avatar": self.avatar(n), "figure": None if n in vol_ids else self.figure(n),
+                        "zoom": self.zoom(n),
                         "volunteer": n in vol_ids}
                        for n in npcs_at(s, self.location)],
             "talking": self.talking and {"id": self.talking, "name": s.npcs[self.talking].card["name"],
                                          "turns_left": self.turns_left, "avatar": self.avatar(self.talking)},
-            "clues": [{"id": k, "text": v} for k, v in sorted(s.clues.items())],
+            "clues": [{"id": k, "text": v, "from": s.clue_from.get(k, "")}
+                      for k, v in s.clues.items()],   # 依取得的先後順序
             "items": s.items,
             "fluid_found": "fluid_found" in s.flags,
             "suspects": [{"id": n, "name": s.npcs[n].card["name"]} for n in suspect_ids(s)],
+            "accuse_block": accuse_block(s),         # 不能指認的原因（可以指認時是 None）
             "fate_options": [{"id": k, "label": v} for k, v in fate_options(s)] if self.awaiting_fate else None,
             "ending": s.ending and dict(s.ending, image=self.scene_image("endings", s.ending["key"])),
             "volunteers": [{"file": v["file"], "id": volunteer_id(v), "name": v["name"],
@@ -205,7 +244,7 @@ class Session:
         events = [{"kind": "player", "text": text.strip()},
                   {"kind": "npc", "name": name, "emotion": r["emotion"], "text": r["reply"],
                    "affinity": [r["affinity_before"], r["affinity_after"]], "npc": self.talking}]
-        events += [{"kind": "clue", "text": f"🔎 取得新線索 {cid}：{s.clues[cid]}"} for cid in r["new_clues"]]
+        events += [{"kind": "clue", "text": f"🔎 取得新線索（{s.clue_from.get(cid, '')}）：{s.clues[cid]}"} for cid in r["new_clues"]]
         if self.turns_left <= 0:
             events += self.end_talk()
         return events
@@ -233,6 +272,9 @@ class Session:
         s = self.state
         if self.talking or s.ending or self.awaiting_fate or suspect not in suspect_ids(s):
             return []
+        blocked = accuse_block(s)
+        if blocked:                       # 線索不夠：不花時間，直接告訴玩家
+            return [{"kind": "error", "text": blocked}]
         if not s.spend_action():
             return [{"kind": "system", "text": "時間已經不夠了。"}]
         result = accuse(s, suspect, evidence)
@@ -334,6 +376,8 @@ class Handler(BaseHTTPRequestHandler):
             self._file(ROOT / STATIC_DIR / m.group(1) / m.group(2))
         elif m := PERSONAL_IMG.match(path):
             self._file(ROOT / PERSONAL_DIR / m.group(1))
+        elif m := AUDIO.match(path):
+            self._file(ROOT / "web" / "audio" / m.group(1))
         else:
             self._send(404, b"not found", "text/plain")
 

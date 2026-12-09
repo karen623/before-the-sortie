@@ -46,7 +46,7 @@ python -m tests.test_step4    # 測試志願兵團與圖像生成（不需要金
 
 ## 遊戲畫面
 
-打開網頁會先看到**首頁**：第一次玩一定要先建立角色（姓名、稱呼、出身、兵科、性格、外觀、加入理由），建立後才會開局，角色存在 `saves/player.json`。之後再打開可以「以這個角色出擊」或「建立新角色」（會重新開始這一局）；遊戲中按右下角「回首頁」回來。
+打開網頁會先看到**首頁**：第一次玩一定要先建立角色。可以從 6 位預設志願兵裡選一位（`data/recruits.json`，各有背景、個性和初始能力，圖在 `web/img/characters/recruit-<id>.png`），選好後可改名字和理由；也可以按「自訂」自己設定姓名、稱呼、出身、兵科、性格、外觀。建立後才會開局，角色存在 `saves/player.json`。之後再打開可以「以這個角色出擊」或「建立新角色」（會重新開始這一局）；遊戲中按右下角「回首頁」回來。
 
 進入遊戲後是一整個 2D 遊戲畫面：背景是地點圖（或影片），右邊是大張角色立繪和資料卡（好感度、狀態），左邊是對話與操作面板。
 
@@ -60,7 +60,8 @@ python -m tests.test_step4    # 測試志願兵團與圖像生成（不需要金
 | `web/img/characters/hange.png` | 角色立繪。透明背景的 png 直接使用；綠幕背景會自動去背；其他背景就當作相片顯示 |
 | `web/img/characters/hange-face.png` | 頭像（頭像列、對話紀錄）；沒有就用整張角色圖 |
 | `web/img/characters/hange-turnaround.jpg` | 多角度設定圖（由左到右：正面、側面、背面……），立繪取最左邊的正面 |
-| `web/img/characters/player.jpg` | 玩家的立繪（也可以用 `player-turnaround.jpg`） |
+| `web/img/characters/recruit-<id>.png` | 預設志願兵的立繪與頭像（`-face`）；自訂角色可另外放 `player.png` 當立繪 |
+| `web/audio/bgm.mp3` | 背景音樂（小聲循環播放，第一次點擊後才開始；右下角或首頁右上角可以開關） |
 | `web/img/locations/medical.mp4` | 地點影片，靜音循環播放當背景；沒有影片就用 `medical.png` |
 
 白色或複雜背景的角色圖，可以在 Mac（macOS 14 以上）用系統內建功能一次做好去背立繪和頭像：

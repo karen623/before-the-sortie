@@ -46,5 +46,7 @@
     "技術": "with a leather tool belt and work goggles",
     "交涉": "with a neat high collar and a calm confident smile"
   },
-  "volunteer_base": "a volunteer soldier in a tan military jacket and white shirt"
+  "volunteer_base": "a volunteer soldier in a tan military jacket and white shirt",
+  "portrait_zoom": {"levi": 2.0, "magath": 1.4, "pieck": 1.2, "jean": 1.3, "annie": 1.15, "gabi_falco": 0.92,
+                    "recruit-veteran": 0.86, "recruit-mechanic": 0.94, "recruit-scout": 1.04, "recruit-medic": 1.03, "recruit-swordswoman": 1.01, "recruit-courier": 0.91}
 }
