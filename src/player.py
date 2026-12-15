@@ -31,6 +31,26 @@ def recruit_fields(recruit: dict) -> dict:
     return {k: recruit[k] for k in ("name", "pronoun", "appearance", "origin", "class", "personality", "reason")}
 
 
+def player_from_recruit(recruit_id, personality=None, recruits: list[dict] | None = None) -> dict | None:
+    """玩家只能從預設志願兵裡選，唯一能改的是性格（說話語氣）。編號不對就回傳 None。"""
+    recruits = load_recruits() if recruits is None else recruits
+    r = next((x for x in recruits if isinstance(recruit_id, str) and x["id"] == recruit_id), None)
+    if not r:
+        return None
+    player = recruit_fields(r) | {"recruit": r["id"]}
+    if personality in PERSONALITIES:
+        player["personality"] = personality
+    return player
+
+
+def normalize_saved(saved: dict | None, recruits: list[dict] | None = None) -> dict | None:
+    """讀存檔時以 recruits.json 為準重新整理（外觀等設定更新後也會跟上），只保留玩家選的性格。
+    不是預設志願兵的舊存檔（以前的自訂角色）視為沒有角色，回到首頁重新選。"""
+    if not isinstance(saved, dict):
+        return None
+    return player_from_recruit(saved.get("recruit"), saved.get("personality"), recruits)
+
+
 def sanitize(text: str, limit: int) -> str:
     """玩家自填內容會被放進 prompt：限制長度，並去掉可能用來改寫 prompt 結構的符號。"""
     text = re.sub(r"[\r\n\t]+", " ", text)
@@ -49,30 +69,14 @@ def choose(title: str, options: list[str], default: int = 0) -> str:
 
 
 def create_player() -> dict:
-    print("\n=== 建立你的志願兵 ===")
+    """從預設志願兵裡選一位，最多改性格。"""
+    print("\n=== 選擇你的志願兵 ===")
     recruits = load_recruits()
-    if recruits:
-        labels = [f"{r['full_name']}（{r['origin']}／{r['class']}／{r['personality']}）：{r['background']}" for r in recruits]
-        picked = choose("選一位志願兵（或自己設定）", labels + ["自己設定"], len(labels))
-        if picked != "自己設定":
-            r = recruits[labels.index(picked)]
-            player = recruit_fields(r)
-            name = sanitize(input(f"\n姓名（直接按 Enter = {r['name']}）> "), 10)
-            player["name"] = name or r["name"]
-            player["recruit"] = r["id"]
-            print(f"兵科能力：{CLASSES[r['class']]}")
-            return player
-    name = ""
-    while not name:
-        name = sanitize(input("姓名（10 字以內）> "), 10)
-    pronoun = choose("稱呼方式", PRONOUNS)
-    appearance = sanitize(input("\n外觀描述（之後用來生成頭像，可留空）> "), 80)
-    origin = choose("出身（會影響每個角色一開始對你的態度）", ORIGINS)
-    cls = choose("兵科", [f"{k}：{v}" for k, v in CLASSES.items()]).split("：")[0]
-    personality = choose("性格（決定你預設的說話語氣）", PERSONALITIES)
-    reason = sanitize(input("\n加入兵團的理由（一句話，30 字以內，可留空）> "), 30) or "想守護重要的人"
-    return {"name": name, "pronoun": pronoun, "appearance": appearance, "origin": origin,
-            "class": cls, "personality": personality, "reason": reason}
+    labels = [f"{r['full_name']}（{r['origin']}／{r['class']}／{r['personality']}）：{r['background']}" for r in recruits]
+    r = recruits[labels.index(choose("選一位志願兵", labels))]
+    print(f"兵科能力：{CLASSES[r['class']]}")
+    personality = choose("性格（決定你說話的語氣）", PERSONALITIES, PERSONALITIES.index(r["personality"]))
+    return player_from_recruit(r["id"], personality, recruits)
 
 
 def save_player(player: dict, path: str = SAVE_PATH):

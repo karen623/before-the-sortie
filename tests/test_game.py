@@ -63,11 +63,25 @@ def test_tea_unlocks_levi_clue():
 
 def test_affinity_gated_clue():
     state, llm = setup()
+    state.npcs["jean"].affinity = 46
     r = talk(state, llm, "jean", "你站哨時有看到什麼嗎？")
-    assert r["new_clues"] == []                    # 好感度 50 < 52
+    assert r["new_clues"] == []                    # 好感度未達 48
     talk(state, llm, "jean", "辛苦了，謝謝你")
     r = talk(state, llm, "jean", "你站哨時有看到什麼嗎？")
     assert r["new_clues"] == ["C04"]
+
+
+def test_locked_clue_only_hints():
+    """線索還沒解鎖時，prompt 只說「有件事還沒說」，看不到內容；解鎖後才有內容。沒有線索的角色（犯人）不會有這段。"""
+    from src.prompts import build_system_prompt
+    world, state = load_json("data/world.json"), setup()[0]
+    jean, player = state.npcs["jean"].card, state.player
+    clue = jean["clues"][0]["text"]
+    locked = build_system_prompt(world, jean, player, 30, False)
+    assert "【你還沒說出口的事】" in locked and clue not in locked
+    opened = build_system_prompt(world, jean, player, 90, False)
+    assert "【你還沒說出口的事】" not in opened and clue in opened
+    assert "【你還沒說出口的事】" not in build_system_prompt(world, state.npcs["magath"].card, player, 0, False)
 
 
 def test_supply_ship_needs_leads():
@@ -90,6 +104,19 @@ def test_engineer_needs_one_lead():
     lines = search(state, "port")
     assert "C07" in state.clues and state.clue_from["C07"] == state.locations["port"]["name"]
     assert any(state.locations["port"]["name"] in line for line in lines)
+
+
+def test_every_character_has_public_faction():
+    """資料卡顯示的陣營：每個角色都要有，而且只是公開的所屬，不能透露案情。"""
+    state, _ = setup()
+    for npc in state.npcs.values():
+        if npc.card.get("volunteer"):
+            continue
+        faction = npc.card.get("faction", "")
+        assert faction and len(faction) <= 10, npc.card["id"]
+        assert not any(w in faction for w in ("犯人", "偷", "脊髓液")), npc.card["id"]
+    assert state.npcs["magath"].card["faction"].startswith("馬萊")
+    assert state.npcs["armin"].card["faction"] == "調查兵團"
 
 
 def test_accuse_needs_enough_clues():
@@ -137,6 +164,133 @@ def test_time_up():
     state, _ = setup()
     state.flags.add("fluid_found")
     assert time_up(state) is None                  # 有脊髓液就進入處置抉擇
+
+
+def test_side_quests_flow_and_rewards():
+    """支線任務：依搜索和交道具的旗標推進；完成後加好感度；不直接給案件線索。"""
+    from src.game import give_items, quest_list, search
+    state, _ = setup()
+    clues_before = set(state.clues)
+    # 受傷的馬：馬廄 → 醫療帳篷拿藥 → 交給亞妮
+    msgs = search(state, "stable")
+    assert any("新的支線任務「受傷的馬」" in m for m in msgs)
+    assert quest_list(state)[0]["status"] == "active" and "醫療帳篷" in quest_list(state)[0]["text"]
+    search(state, "medical")
+    assert "馬用藥膏" in state.items and "馬廄" in quest_list(state)[0]["text"]
+    before = state.npcs["annie"].affinity
+    msgs = give_items(state, "annie")
+    assert state.npcs["annie"].affinity == before + 15 and "馬用藥膏" not in state.items
+    assert any("支線任務完成「受傷的馬」" in m for m in msgs)
+    assert quest_list(state)[0]["status"] == "done"
+    assert not give_items(state, "annie")                      # 完成後不會重複觸發
+    # 餓肚子的孩子們：先找到孩子，營火區才會有馬鈴薯
+    search(state, "campfire")
+    assert "烤馬鈴薯" not in state.items
+    search(state, "forest")
+    assert "found_kids" in state.flags and "沒寄出的家書" not in state.items   # 家書要第二次搜索才找得到
+    search(state, "campfire")
+    assert "烤馬鈴薯" in state.items
+    give_items(state, "gabi_falco")
+    assert "kids_fed" in state.flags
+    # 沒寄出的家書、瞭望塔的夜風
+    search(state, "forest")
+    give_items(state, "jean")
+    search(state, "tower"); search(state, "rest")
+    give_items(state, "pieck")
+    done = {q["id"] for q in quest_list(state) if q["status"] == "done"}
+    assert {"horse", "kids", "letter", "blanket"} <= done
+    # 支線本身不給案件線索（只多了搜索原本就會找到的：醫療兵看標記的 C02、營火區的 C09）
+    assert set(state.clues) - clues_before <= {"C02", "C09"}
+
+
+def test_main_quest_follows_progress():
+    """主線任務：線索不夠時提示收集（含目前數量），夠了提示去指認，找回脊髓液後提示處置；結局出現就完成。"""
+    from src.game import _ending, main_quest
+    state, _ = setup()
+    q = main_quest(state)
+    assert q["kind"] == "main" and q["status"] == "active" and q["who"] == "韓吉" and len(q["steps"]) == 1
+    assert f"目前 {len(state.clues)} 條" in q["text"]
+    for i in range(6):
+        state.clues[f"X{i}"] = "測試"
+    q = main_quest(state)
+    assert "指認" in q["text"] and [s["done"] for s in q["steps"]] == [True, False]
+    state.flags.add("fluid_found")
+    assert "處置" in main_quest(state)["text"]
+    state.ending = _ending(state, "empty_handed")
+    q = main_quest(state)
+    assert q["status"] == "done" and all(s["done"] for s in q["steps"]) and q["reward"].startswith("結局：")
+
+
+def test_side_quest_shows_steps_and_who():
+    """支線任務的清單資料：對象、地點、說明，走過的步驟打勾，交道具的提示要說明「找對方談話」。"""
+    from src.game import hidden_quest_count, quest_list
+    state, _ = setup()
+    assert hidden_quest_count(state) == len(state.quests)
+    search(state, "stable")
+    q = quest_list(state)[0]
+    assert q["who"] == "亞妮" and q["where"] == "馬廄" and q["desc"] and [s["done"] for s in q["steps"]] == [False]
+    search(state, "medical")
+    q = quest_list(state)[0]
+    assert [s["done"] for s in q["steps"]] == [True, False] and "談話" in q["text"]
+    assert hidden_quest_count(state) == len(state.quests) - 1
+    for quest in state.quests:
+        assert quest.get("who") and quest.get("where") and quest.get("desc"), quest["id"]
+        assert "談話" in quest["steps"][-1]["hint"], quest["id"]
+
+
+def test_quests_data_is_consistent():
+    """任務設定裡的旗標都要有地方設下；道具都要有人收。"""
+    import json
+    state, _ = setup()
+    flags = {r["flag"] for loc in state.locations.values() for r in loc.get("search", []) if r.get("flag")}
+    flags |= {f"got:{r['item']}" for loc in state.locations.values() for r in loc.get("search", []) if r.get("item")}
+    flags |= {e["flag"] for n in state.npcs.values() for e in n.card.get("item_reactions", {}).values() if e.get("flag")}
+    for q in state.quests:
+        assert q["start"] in flags and q["done"] in flags, q["id"]
+        assert all(s["after"] in flags for s in q["steps"]), q["id"]
+        text = json.dumps(q, ensure_ascii=False)
+        assert not any(w in text for w in ("馬加特", "貨艙", "軍糧", "犯人")), q["id"]
+    wanted = {i for n in state.npcs.values() for i in n.card.get("item_reactions", {})}
+    items = {r["item"] for loc in state.locations.values() for r in loc.get("search", []) if r.get("item")}
+    assert items <= wanted, items - wanted
+
+
+def test_ending_scenes_follow_this_playthrough():
+    """結局小劇場：每種結局都有一幕；道別的台詞只有做過那條支線才出現；內鬨結局讓被指認的人登場、不透露真兇。"""
+    from src.game import _ending, ending_scene_lines
+    import src.web as web
+    state, _ = setup()
+    scenes = state.endings["scenes"]
+    assert set(state.endings["endings"]) <= set(scenes)
+    for key in state.endings["endings"]:
+        state.ending = _ending(state, key, suspect="", volunteer_text="")
+        lines = ending_scene_lines(state)
+        assert lines and lines[0].get("bg"), key
+        assert not any("葛比：" in x["text"] for x in lines)              # 沒做支線：沒人來道別
+    state.flags |= {"kids_fed", "levi_got_tea"}
+    state.ending = _ending(state, "empty_handed")
+    speakers = [x.get("speaker") for x in ending_scene_lines(state)]
+    assert "gabi_falco" in speakers and "levi" in speakers and "jean" not in speakers
+    # 苦澀結局：依平均好感度二選一
+    state.ending = _ending(state, "bitter", volunteer_text="")
+    texts = " ".join(x["text"] for x in ending_scene_lines(state))
+    assert ("每個人都是自己選的" in texts) != ("還不夠信任彼此" in texts)
+    # 被控制結局：知道韓吉的秘密才會提到筆記
+    state.ending = _ending(state, "controlled")
+    assert "筆記" not in " ".join(x["text"] for x in ending_scene_lines(state))
+    state.clues["C08"] = "（測試）"
+    assert "筆記" in " ".join(x["text"] for x in ending_scene_lines(state))
+    # 內鬨：被指認的人登場，名字代入，不提到真兇
+    state.ending = _ending(state, "infighting", suspect="皮克")
+    state.ending["suspect_id"] = "pieck"
+    lines = ending_scene_lines(state)
+    assert "皮克" in lines[0]["text"] and lines[1]["speaker"] == "pieck" and "pieck" in lines[0]["stage"]
+    assert not any("馬加特" in x["text"] for x in lines)
+    # 伺服器整理後：說話的人都在畫面上
+    session = web.Session()
+    session.state = state
+    sc = session.ending_scene()
+    assert "pieck" in sc["cast"] and all(not x["speaker"] or x["speaker"] in x["stage"] for x in sc["lines"])
 
 
 def test_magath_prompt_hides_truth():

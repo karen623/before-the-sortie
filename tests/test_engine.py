@@ -50,6 +50,35 @@ def test_time():
     assert not state.spend_action() and state.clock() == "05:00"
 
 
+def test_talk_takes_fifteen_minutes():
+    """對話一次 15 分鐘：剩 15 分鐘時還能談一次，但不能搜索；談完才算時間用完。"""
+    from src.engine import TALK_MINUTES, TALK_TURNS
+    assert TALK_MINUTES == 15 and TALK_TURNS == 10
+    state, _ = new_game()
+    assert state.spend_action(TALK_MINUTES) and state.clock() == "21:15" and state.time_left() == "7:45"
+    for _ in range(15):
+        assert state.spend_action()
+    assert state.clock() == "04:45" and not state.time_over
+    assert not state.spend_action() and state.spend_action(TALK_MINUTES)
+    assert state.time_over and state.time_left() == "0:00"
+
+
+def test_volunteer_talk_takes_ten_minutes():
+    """和同梯志願兵談一次 10 分鐘；營地有同梯時，剩 10 分鐘還不算時間用完。"""
+    from src.engine import VOLUNTEER_TALK_MINUTES
+    from src.game import new_game as start
+    from src.player import load_recruits, player_from_recruit
+    from src.volunteers import classmates
+    p = player_from_recruit("courier")
+    state = start(load_json("data/world.json"), p, volunteers=classmates(p, load_recruits()))
+    assert VOLUNTEER_TALK_MINUTES == 10
+    assert state.talk_minutes("vol_scout") == 10 and state.talk_minutes("hange") == 15
+    assert state.spend_action(state.talk_minutes("vol_scout")) and state.clock() == "21:10"
+    state.minutes_used = state.minutes_left + state.minutes_used - 10     # 只剩 10 分鐘
+    assert not state.time_over and not state.spend_action(state.talk_minutes("hange"))
+    assert state.spend_action(state.talk_minutes("vol_scout")) and state.time_over
+
+
 def test_memory_retrieval():
     store = MemoryStore(SimpleEmbedder())
     store.add("21:30", "伊莉絲認為耶格爾派的標記是故意嫁禍", 2)

@@ -2,6 +2,7 @@
   "id": "onyankopon",
   "name": "歐良果彭",
   "full_name": "歐良果彭",
+  "faction": "反馬萊義勇軍",
   "identity": "反馬萊義勇軍成員，負責駕駛飛艇；從傍晚到現在都在港口做出發準備",
   "location": "port",
   "personality": [
@@ -32,7 +33,7 @@
     {
       "id": "C10",
       "text": "歐良果彭說，約 20:00 馬加特臨時要求把一批貼著軍糧封條的箱子改裝上補給船，還說是馬萊軍物資，不准別人碰",
-      "requires_affinity": 56
+      "requires_affinity": 52
     }
   ],
   "base_affinity": 50,

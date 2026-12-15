@@ -4,8 +4,14 @@
   "portrait": "3D character portrait, upper body, facing the viewer, simple softly blurred background",
   "scene": "wide 3D environment shot, no people in focus",
   "sizes": {
-    "portrait": [768, 768],
-    "scene": [1024, 576]
+    "portrait": [
+      768,
+      768
+    ],
+    "scene": [
+      1024,
+      576
+    ]
   },
   "characters": {
     "hange": "a lively scientist commander in her thirties, messy brown hair tied in a ponytail, round goggles pushed up on her forehead, black eye patch over her left eye, tan military jacket over a white shirt, curious excited expression, inside a medical tent",
@@ -47,6 +53,300 @@
     "交涉": "with a neat high collar and a calm confident smile"
   },
   "volunteer_base": "a volunteer soldier in a tan military jacket and white shirt",
-  "portrait_zoom": {"levi": 2.0, "magath": 1.4, "pieck": 1.2, "jean": 1.3, "annie": 1.15, "gabi_falco": 0.92,
-                    "recruit-veteran": 0.86, "recruit-mechanic": 0.94, "recruit-scout": 1.04, "recruit-medic": 1.03, "recruit-swordswoman": 1.01, "recruit-courier": 0.91}
+  "home_scene": {
+    "_說明": "首頁動態背景。base 是沒有巨人的背景（web/img/locations/home-empty.jpg），巨人從有巨人的 home.jpg 切出來（home-titan-N.png）。box 是巨人在原圖上的位置 [x, y, 寬, 高]（像素）；walk 是走一趟的路線：dx、dy 為移動距離（原圖寬、高的百分比），scale 為走到終點時的大小，secs 為秒數。沒有 base 時巨人只在原地搖晃。換了 home.jpg 就要重新切圖並更新這裡。enabled 設成 false 就不放巨人圖層，首頁直接顯示 home.jpg（巨人靜止）",
+    "enabled": false,
+    "base": "home-empty",
+    "image_size": [
+      2000,
+      1125
+    ],
+    "titans": [
+      {
+        "img": "home-titan-1",
+        "box": [
+          1270,
+          445,
+          190,
+          350
+        ],
+        "walk": {
+          "dx": -7,
+          "dy": 7,
+          "scale": 1.45,
+          "secs": 32
+        },
+        "shadow": true
+      },
+      {
+        "img": "home-titan-2",
+        "box": [
+          1478,
+          585,
+          92,
+          145
+        ],
+        "walk": {
+          "dx": 2,
+          "dy": -9,
+          "scale": 0.6,
+          "secs": 26
+        },
+        "shadow": true
+      },
+      {
+        "img": "home-titan-3",
+        "box": [
+          320,
+          510,
+          82,
+          145
+        ],
+        "walk": {
+          "dx": 12,
+          "dy": -2,
+          "scale": 0.9,
+          "secs": 40
+        },
+        "shadow": true
+      },
+      {
+        "img": "home-titan-4",
+        "box": [
+          695,
+          575,
+          77,
+          145
+        ],
+        "walk": {
+          "dx": 1.5,
+          "dy": -10,
+          "scale": 0.58,
+          "secs": 25
+        },
+        "shadow": true
+      },
+      {
+        "img": "home-titan-5",
+        "box": [
+          1550,
+          460,
+          65,
+          125
+        ],
+        "walk": {
+          "dx": 1,
+          "dy": -6,
+          "scale": 0.7,
+          "secs": 28
+        },
+        "shadow": true
+      },
+      {
+        "img": "home-titan-6",
+        "box": [
+          426,
+          476,
+          22,
+          38
+        ],
+        "walk": {
+          "dx": 5,
+          "dy": -0.8,
+          "scale": 0.9,
+          "secs": 28
+        }
+      },
+      {
+        "img": "home-titan-7",
+        "box": [
+          490,
+          506,
+          30,
+          48
+        ],
+        "walk": {
+          "dx": -4.5,
+          "dy": -0.8,
+          "scale": 0.9,
+          "secs": 33
+        }
+      },
+      {
+        "img": "home-titan-8",
+        "box": [
+          752,
+          464,
+          20,
+          36
+        ],
+        "walk": {
+          "dx": 5,
+          "dy": -0.8,
+          "scale": 0.9,
+          "secs": 38
+        }
+      },
+      {
+        "img": "home-titan-9",
+        "box": [
+          768,
+          478,
+          40,
+          40
+        ],
+        "walk": {
+          "dx": -4.5,
+          "dy": -0.8,
+          "scale": 0.9,
+          "secs": 29
+        }
+      },
+      {
+        "img": "home-titan-10",
+        "box": [
+          838,
+          468,
+          22,
+          36
+        ],
+        "walk": {
+          "dx": 5,
+          "dy": -0.8,
+          "scale": 0.9,
+          "secs": 34
+        }
+      },
+      {
+        "img": "home-titan-11",
+        "box": [
+          903,
+          476,
+          30,
+          56
+        ],
+        "walk": {
+          "dx": -4.5,
+          "dy": -0.8,
+          "scale": 0.9,
+          "secs": 38
+        }
+      },
+      {
+        "img": "home-titan-12",
+        "box": [
+          951,
+          478,
+          28,
+          48
+        ],
+        "walk": {
+          "dx": 5,
+          "dy": -0.8,
+          "scale": 0.9,
+          "secs": 29
+        }
+      },
+      {
+        "img": "home-titan-13",
+        "box": [
+          1128,
+          490,
+          32,
+          50
+        ],
+        "walk": {
+          "dx": -4.5,
+          "dy": -0.8,
+          "scale": 0.9,
+          "secs": 34
+        }
+      },
+      {
+        "img": "home-titan-14",
+        "box": [
+          1261,
+          476,
+          24,
+          48
+        ],
+        "walk": {
+          "dx": 5,
+          "dy": -0.8,
+          "scale": 0.9,
+          "secs": 39
+        }
+      },
+      {
+        "img": "home-titan-15",
+        "box": [
+          1643,
+          470,
+          26,
+          44
+        ],
+        "walk": {
+          "dx": -4.5,
+          "dy": -0.8,
+          "scale": 0.9,
+          "secs": 30
+        }
+      },
+      {
+        "img": "home-titan-16",
+        "box": [
+          1674,
+          474,
+          22,
+          38
+        ],
+        "walk": {
+          "dx": 5,
+          "dy": -0.8,
+          "scale": 0.9,
+          "secs": 35
+        }
+      }
+    ]
+  },
+  "portrait_zoom": {
+    "levi": 2.0,
+    "magath": 1.4,
+    "pieck": 1.2,
+    "jean": 1.3,
+    "annie": 1.15,
+    "gabi_falco": 0.75,
+    "onyankopon": 1.17,
+    "recruit-veteran": 1.21,
+    "recruit-mechanic": 1.25,
+    "recruit-scout": 1.25,
+    "recruit-medic": 1.26,
+    "recruit-swordswoman": 1.31,
+    "recruit-courier": 1.21,
+    "hange-scene": 1.3,
+    "hange": 1.17,
+    "hange-surprised": 1.19,
+    "armin": 1.12,
+    "armin-think": 1.08
+  },
+  "_portrait_shift_說明": "置中之後還想微調時才用：遊戲畫面立繪的左右位移（畫面寬的百分比，正數往右）；平常留空",
+  "portrait_shift": {},
+  "_portrait_center_說明": "遊戲畫面立繪的頭在圖裡的水平位置（占圖寬的比例，0.5 = 正中間），畫面會把這個位置對齊「左邊操作面板右緣到畫面右緣」的正中間。用 swift tools/center.swift web/img/characters/<id>.png 量；沒寫的角色當作 0.5",
+  "portrait_center": {
+    "annie": 0.475,
+    "armin": 0.515,
+    "gabi_falco": 0.508,
+    "hange": 0.469,
+    "jean": 0.611,
+    "levi": 0.638,
+    "magath": 0.5,
+    "onyankopon": 0.498,
+    "pieck": 0.461,
+    "recruit-courier": 0.552,
+    "recruit-mechanic": 0.479,
+    "recruit-medic": 0.462,
+    "recruit-scout": 0.475,
+    "recruit-swordswoman": 0.475,
+    "recruit-veteran": 0.468
+  }
 }

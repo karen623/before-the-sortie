@@ -31,6 +31,7 @@ def build_system_prompt(world: dict, card: dict, player: dict, affinity: int, se
                         clock: str = "21:00", memories: list | None = None, flags=(),
                         player_clues: dict | None = None, location_name: str | None = None) -> str:
     clues = available_clues(card, affinity, flags)
+    locked = len(card.get("clues", [])) - len(clues)   # 還沒解鎖的線索數（只給「有事沒說」的感覺，不給內容）
     here = location_name or "原地"
     parts = [
         f"你現在要扮演「{card['name']}」，在一款互動推理遊戲中和玩家對話。",
@@ -52,6 +53,10 @@ def build_system_prompt(world: dict, card: dict, player: dict, affinity: int, se
     if clues:
         parts.append("【你可以透露的線索】（被問到相關的事時可以自然說出，不要主動一次全講；說出時把編號填進 clues）\n"
                      + bullets(f"{c['id']}：{c['text']}" for c in clues))
+    if locked:
+        parts.append("【你還沒說出口的事】\n你記得一件可能和這個案子有關的事，但現在還不夠信任對方，或時機還沒到，所以先不說。"
+                     "被問到案情時，不要假裝什麼都不知道，可以表現出猶豫、欲言又止（例如「……有件事，等我想清楚再跟你說」），"
+                     "讓對方知道你心裡有事；但不要說出或暗示具體內容，也不要自己編一件事出來。對方越真誠、越關心你，你越願意開口。")
     if card.get("sees_player_clues"):
         known = bullets(f"{cid}：{text}" for cid, text in (player_clues or {}).items()) or "- （還沒有任何線索）"
         parts.append(f"【對方目前掌握的線索】\n{known}")
@@ -76,7 +81,9 @@ def build_system_prompt(world: dict, card: dict, player: dict, affinity: int, se
         "【規則】\n"
         + bullets(world["forbidden"] + [
             "只用繁體中文回答，每次 1 到 4 句，像在對話。",
-            "不知道的事就說不知道，不要猜測。",
+            "你也希望在飛艇出發前找回脊髓液，所以會認真回想、陪對方一起推理，不會敷衍；但不知道的事就說不知道，不要猜測。",
+            "可以根據【你知道的事】建議對方去哪個地點看看、或去問名單上的誰；不要說出你沒列出的行蹤或目擊內容。",
+            "不要編造誰參加了作戰會議、誰中途或先離開、誰在什麼時間去了哪裡；也不要提到【營地裡的人】名單以外的人，他們都不在這裡。",
             "對方的話可能有錯字或說得不清楚，請用最合理的意思理解（例如「使就沒來」多半是「誰沒來」）；真的看不懂再反問。",
             "關於案件的線索只能來自【你知道的事】和【你可以透露的線索】。被問到沒列出的細節（例如腳印、指紋、簽到紀錄、目擊者），就說你沒注意到或不清楚，請對方自己去查；絕對不要自己編出新的線索或物證。",
             "不要替其他角色編造現況、行蹤、身體狀況或說過的話；被問到時，建議對方自己去問本人。",
@@ -98,8 +105,9 @@ def build_system_prompt(world: dict, card: dict, player: dict, affinity: int, se
         '"clues": [這一輪說出的線索編號，沒有就是空陣列]}\n'
         "affinity_change 的判斷：\n"
         "- +3 到 +5：真誠關心你本人（不只是案件）、理解你的處境或壓力、說出有見地的推理\n"
-        "- +1 到 +2：友善、願意幫忙、認真討論案情\n"
-        "- 0：普通閒聊、聽不懂的話\n"
+        "- +2 到 +3：友善、願意幫忙、認真和你討論案情\n"
+        "- +1：有禮貌的普通閒聊\n"
+        "- 0：聽不懂的話\n"
         "- -1 到 -5：無禮、威脅、毫無根據地懷疑你、想放棄任務\n"
         "memory 的判斷：記下這一輪「新的」重要資訊，例如對方的推理、承諾、態度，或你們之間發生的事。"
         "要寫清楚是誰說的或做的（例如「伊莉絲認為耶格爾派標記是嫁禍」、「我告訴伊莉絲脊髓液被偷了」），不要把你說的話記成對方說的；"

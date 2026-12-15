@@ -34,5 +34,406 @@
       "title": "苦澀結局",
       "text": "脊髓液只留給自願的人。{volunteer_text}"
     }
+  },
+  "scenes": {
+    "_說明": "結局小劇場：結局決定後先播這一幕，再顯示結局畫面。格式和 world.json 的 opening_scene 一樣，另外每句可以寫：bg（換背景）、if／if_not（有／沒有這個旗標才出現）、if_clue（拿到這條線索才出現）、min_avg／max_avg（同盟平均好感度門檻）。speaker 寫 @suspect 代表被指認的人，文字裡的 {suspect} 會換成他的名字。 look：換表情立繪，寫法同 world.json 的 opening_scene。",
+    "human": {
+      "bg": "medical",
+      "lines": [
+        {
+          "narration": true,
+          "stage": [
+            "hange"
+          ],
+          "text": "04:30，醫療帳篷。韓吉看著找回來的脊髓液，沉默了很久。"
+        },
+        {
+          "speaker": "hange",
+          "text": "如果沒有你，我大概會照原計畫，讓大家注射吧。"
+        },
+        {
+          "speaker": "hange",
+          "text": "筆記上寫的那些……我一直不敢說出口。謝謝你陪我面對。"
+        },
+        {
+          "narration": true,
+          "text": "脊髓液被一支一支倒進火爐。玻璃碎裂的聲音，在清晨裡格外清楚。"
+        },
+        {
+          "narration": true,
+          "bg": "port",
+          "stage": [
+            "hange",
+            "armin"
+          ],
+          "text": "05:00，港口。飛艇的引擎聲響起。"
+        },
+        {
+          "speaker": "armin",
+          "text": "沒有巨人之力的作戰計畫，我已經重新排好了。剩下的，就交給我們自己。",
+          "look": "think"
+        },
+        {
+          "if": "levi_got_tea",
+          "speaker": "levi",
+          "stage": [
+            "hange",
+            "levi"
+          ],
+          "text": "茶，還不錯。……給我活著回來，下次你泡。"
+        },
+        {
+          "if": "annie_horse",
+          "speaker": "annie",
+          "stage": [
+            "hange",
+            "annie"
+          ],
+          "text": "那匹馬，已經能站起來了。……謝謝你。"
+        },
+        {
+          "if": "kids_fed",
+          "speaker": "gabi_falco",
+          "stage": [
+            "hange",
+            "gabi_falco"
+          ],
+          "text": "葛比：「下次換我們請你吃馬鈴薯！」法爾克：「請、請一定要平安回來……」"
+        },
+        {
+          "if": "jean_letter",
+          "speaker": "jean",
+          "stage": [
+            "hange",
+            "jean"
+          ],
+          "text": "那封信，我剛剛寄出去了。……所以我也得活著回去才行啊。"
+        },
+        {
+          "if": "pieck_blanket",
+          "speaker": "pieck",
+          "stage": [
+            "hange",
+            "pieck"
+          ],
+          "text": "毛毯我會帶上飛艇的。上面的風，應該比瞭望塔還冷吧？"
+        },
+        {
+          "narration": true,
+          "stage": [
+            "hange"
+          ],
+          "text": "你幫過的人，一個一個走過來，對你點了點頭。"
+        },
+        {
+          "speaker": "hange",
+          "stage": [
+            "hange"
+          ],
+          "text": "走吧。用我們自己的腳，走到最後。"
+        }
+      ]
+    },
+    "bitter": {
+      "bg": "port",
+      "lines": [
+        {
+          "narration": true,
+          "stage": [
+            "hange",
+            "armin"
+          ],
+          "text": "05:00，港口。脊髓液只發給了自願的人。"
+        },
+        {
+          "min_avg": 55,
+          "speaker": "armin",
+          "text": "願意注射的人比想像中少……但每個人都是自己選的。",
+          "look": "think"
+        },
+        {
+          "min_avg": 55,
+          "speaker": "hange",
+          "text": "這樣就好。至少，我們沒有把誰當成武器。"
+        },
+        {
+          "max_avg": 54.99,
+          "speaker": "hange",
+          "text": "……願意的人太少了。是我們還不夠信任彼此吧。"
+        },
+        {
+          "max_avg": 54.99,
+          "speaker": "armin",
+          "text": "團長，現在說這些也來不及了。上飛艇吧。"
+        },
+        {
+          "if": "levi_got_tea",
+          "speaker": "levi",
+          "stage": [
+            "hange",
+            "levi"
+          ],
+          "text": "茶，還不錯。……給我活著回來，下次你泡。"
+        },
+        {
+          "if": "annie_horse",
+          "speaker": "annie",
+          "stage": [
+            "hange",
+            "annie"
+          ],
+          "text": "那匹馬，已經能站起來了。……謝謝你。"
+        },
+        {
+          "if": "kids_fed",
+          "speaker": "gabi_falco",
+          "stage": [
+            "hange",
+            "gabi_falco"
+          ],
+          "text": "葛比：「下次換我們請你吃馬鈴薯！」法爾克：「請、請一定要平安回來……」"
+        },
+        {
+          "if": "jean_letter",
+          "speaker": "jean",
+          "stage": [
+            "hange",
+            "jean"
+          ],
+          "text": "那封信，我剛剛寄出去了。……所以我也得活著回去才行啊。"
+        },
+        {
+          "if": "pieck_blanket",
+          "speaker": "pieck",
+          "stage": [
+            "hange",
+            "pieck"
+          ],
+          "text": "毛毯我會帶上飛艇的。上面的風，應該比瞭望塔還冷吧？"
+        },
+        {
+          "narration": true,
+          "stage": [
+            "hange"
+          ],
+          "text": "你幫過的人，一個一個走過來，對你點了點頭。"
+        },
+        {
+          "narration": true,
+          "stage": [],
+          "text": "飛艇升空。這是一個沒有完美答案的清晨。"
+        }
+      ]
+    },
+    "controlled": {
+      "bg": "port",
+      "lines": [
+        {
+          "narration": true,
+          "stage": [
+            "hange",
+            "armin"
+          ],
+          "text": "05:00，港口。所有人都照原計畫注射了脊髓液。"
+        },
+        {
+          "if_clue": "C08",
+          "speaker": "hange",
+          "text": "筆記上寫的那個風險……希望只是我多慮了。"
+        },
+        {
+          "if_not_clue": "C08",
+          "speaker": "hange",
+          "text": "好！身體都沒有異狀吧？大家撐住了，出發！",
+          "look": "surprised"
+        },
+        {
+          "speaker": "armin",
+          "text": "有了巨人之力，勝算一口氣提高了。……應該是這樣才對。",
+          "look": "think"
+        },
+        {
+          "if": "levi_got_tea",
+          "speaker": "levi",
+          "stage": [
+            "hange",
+            "levi"
+          ],
+          "text": "茶，還不錯。……給我活著回來，下次你泡。"
+        },
+        {
+          "if": "annie_horse",
+          "speaker": "annie",
+          "stage": [
+            "hange",
+            "annie"
+          ],
+          "text": "那匹馬，已經能站起來了。……謝謝你。"
+        },
+        {
+          "if": "kids_fed",
+          "speaker": "gabi_falco",
+          "stage": [
+            "hange",
+            "gabi_falco"
+          ],
+          "text": "葛比：「下次換我們請你吃馬鈴薯！」法爾克：「請、請一定要平安回來……」"
+        },
+        {
+          "if": "jean_letter",
+          "speaker": "jean",
+          "stage": [
+            "hange",
+            "jean"
+          ],
+          "text": "那封信，我剛剛寄出去了。……所以我也得活著回去才行啊。"
+        },
+        {
+          "if": "pieck_blanket",
+          "speaker": "pieck",
+          "stage": [
+            "hange",
+            "pieck"
+          ],
+          "text": "毛毯我會帶上飛艇的。上面的風，應該比瞭望塔還冷吧？"
+        },
+        {
+          "narration": true,
+          "stage": [
+            "hange"
+          ],
+          "text": "你幫過的人，一個一個走過來，對你點了點頭。"
+        },
+        {
+          "narration": true,
+          "stage": [],
+          "text": "出擊途中，注射過的人，眼神一個接一個變得空洞。"
+        },
+        {
+          "narration": true,
+          "fx": "shake",
+          "text": "他們聽見的，已經不是彼此的聲音了。"
+        }
+      ]
+    },
+    "empty_handed": {
+      "bg": "port",
+      "lines": [
+        {
+          "narration": true,
+          "stage": [
+            "hange",
+            "armin"
+          ],
+          "text": "05:00，港口。脊髓液到最後，都沒有找回來。"
+        },
+        {
+          "speaker": "hange",
+          "text": "……是我太大意了。這不是你的錯。"
+        },
+        {
+          "speaker": "armin",
+          "text": "就算沒有巨人之力，我們還有作戰計畫。我會把勝算算到最高。",
+          "look": "think"
+        },
+        {
+          "if": "levi_got_tea",
+          "speaker": "levi",
+          "stage": [
+            "hange",
+            "levi"
+          ],
+          "text": "茶，還不錯。……給我活著回來，下次你泡。"
+        },
+        {
+          "if": "annie_horse",
+          "speaker": "annie",
+          "stage": [
+            "hange",
+            "annie"
+          ],
+          "text": "那匹馬，已經能站起來了。……謝謝你。"
+        },
+        {
+          "if": "kids_fed",
+          "speaker": "gabi_falco",
+          "stage": [
+            "hange",
+            "gabi_falco"
+          ],
+          "text": "葛比：「下次換我們請你吃馬鈴薯！」法爾克：「請、請一定要平安回來……」"
+        },
+        {
+          "if": "jean_letter",
+          "speaker": "jean",
+          "stage": [
+            "hange",
+            "jean"
+          ],
+          "text": "那封信，我剛剛寄出去了。……所以我也得活著回去才行啊。"
+        },
+        {
+          "if": "pieck_blanket",
+          "speaker": "pieck",
+          "stage": [
+            "hange",
+            "pieck"
+          ],
+          "text": "毛毯我會帶上飛艇的。上面的風，應該比瞭望塔還冷吧？"
+        },
+        {
+          "narration": true,
+          "stage": [
+            "hange"
+          ],
+          "text": "你幫過的人，一個一個走過來，對你點了點頭。"
+        },
+        {
+          "narration": true,
+          "stage": [],
+          "text": "飛艇升空。大家以凡人之身，飛向勝算渺茫的戰場。"
+        }
+      ]
+    },
+    "infighting": {
+      "bg": "command",
+      "lines": [
+        {
+          "narration": true,
+          "stage": [
+            "hange",
+            "@suspect"
+          ],
+          "text": "指揮帳篷。你在眾人面前，指認了{suspect}。"
+        },
+        {
+          "speaker": "@suspect",
+          "fx": "shake",
+          "text": "……你說什麼？憑那些，就想定我的罪？"
+        },
+        {
+          "speaker": "hange",
+          "text": "等等，大家先冷靜！這件事還——",
+          "look": "surprised"
+        },
+        {
+          "narration": true,
+          "text": "但已經來不及了。指責和怒吼在營地裡蔓延開來，沒有人再聽誰說話。"
+        },
+        {
+          "speaker": "hange",
+          "stage": [
+            "hange"
+          ],
+          "text": "……是我不好。不該把這麼重的擔子，交給剛來的你。"
+        },
+        {
+          "narration": true,
+          "bg": "port",
+          "stage": [],
+          "text": "05:00，飛艇出發了。機艙裡沒有人說話，脊髓液也再也沒有找回來。"
+        }
+      ]
+    }
   }
 }

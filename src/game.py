@@ -14,7 +14,7 @@ SCOUT_BONUS = 1   # 偵查兵多一次行動
 
 def new_game(world: dict, player: dict, embedder=None, data_dir: str = DATA,
              volunteers: list[dict] | None = None) -> GameState:
-    """開新的一局。volunteers 是匯入的好友角色（志願兵團），會變成額外的 NPC。"""
+    """開新的一局。volunteers 是同梯志願兵（玩家沒選的預設志願兵，見 volunteers.classmates），會變成額外的 NPC。"""
     state = GameState(world=world, player=player, embedder=embedder)
     for loc in load_json(os.path.join(data_dir, "locations.json")):
         state.locations[loc["id"]] = loc
@@ -24,6 +24,11 @@ def new_game(world: dict, player: dict, embedder=None, data_dir: str = DATA,
             state.add_npc(load_json(os.path.join(char_dir, name)))
     add_volunteers(state, volunteers or [], data_dir)
     state.endings = load_json(os.path.join(data_dir, "endings.json"))
+    quests_path = os.path.join(data_dir, "quests.json")
+    if os.path.exists(quests_path):
+        qdata = load_json(quests_path)
+        state.quests = qdata.get("quests", [])
+        state.main_quest = qdata.get("main")
     state.clues[OPENING_CLUE[0]] = OPENING_CLUE[1]
     state.clue_from[OPENING_CLUE[0]] = state.locations.get(OPENING_PLACE, {}).get("name", "")
     if player.get("class") == "偵查":
@@ -32,8 +37,7 @@ def new_game(world: dict, player: dict, embedder=None, data_dir: str = DATA,
 
 
 def add_volunteers(state: GameState, volunteers: list[dict], data_dir: str = DATA):
-    """把志願兵加進這一局，並加進營地名單，讓其他角色也認得他們。
-    傳入完整名單（依匯入順序）；已經在這一局的人會略過，所以遊戲中途匯入新好友也能用。"""
+    """把同梯志願兵加進這一局，並加進營地名單，讓其他角色也認得他們。已經在這一局的人會略過。"""
     if not volunteers:
         return
     cards = build_cards(volunteers, state.player, state.locations,
@@ -75,13 +79,75 @@ def give_items(state: GameState, npc_id: str) -> list[str]:
                 npc.memory.add(state.clock(), effect["memory"], 2)
             messages.append(f"{effect.get('message', f'你把{item}交給了對方。')}（好感度 +{effect.get('affinity', 0)}）")
             append_log(state, {"type": "item", "time": state.clock(), "npc": npc_id, "item": item})
+    return messages + quest_updates(state)
+
+
+# ---- 支線任務：進度完全由旗標判定（搜索、交道具時設下的 flag），不交給 LLM ----
+def quest_list(state: GameState) -> list[dict]:
+    """目前已經出現的支線任務（依 data/quests.json 的順序），附上已經走到的步驟、下一步提示或完成後的獎勵說明。"""
+    out = []
+    for q in state.quests:
+        status = state.quest_status.get(q["id"])
+        if not status:
+            continue
+        shown = [s["hint"] for s in q.get("steps", []) if s["after"] in state.flags]
+        steps = [{"text": t, "done": status == "done" or i < len(shown) - 1} for i, t in enumerate(shown)]
+        out.append({"id": q["id"], "kind": "side", "title": q["title"], "status": status,
+                    "who": q.get("who", ""), "where": q.get("where", ""), "desc": q.get("desc", ""), "steps": steps,
+                    "reward": q.get("reward", "") if status == "done" else "",
+                    "text": q.get("reward", "") if status == "done" else (shown[-1] if shown else "")})
+    return out
+
+
+def hidden_quest_count(state: GameState) -> int:
+    """還沒發現的支線任務數量（只給數字，不透露內容）。"""
+    return sum(1 for q in state.quests if q["id"] not in state.quest_status)
+
+
+def main_quest(state: GameState) -> dict | None:
+    """主線任務的進度：data/quests.json 的 main，條件符合的最後一步就是目前要做的事；結局出現就算完成。"""
+    q = state.main_quest
+    if not q:
+        return None
+    need, have = state.endings.get("min_clues_to_accuse", 0), len(state.clues)
+    shown = [s["hint"].format(need=need, have=have) for s in q.get("steps", [])
+             if not s.get("if") or _check(state, s["if"])]
+    status = "done" if state.ending else "active"
+    steps = [{"text": t, "done": status == "done" or i < len(shown) - 1} for i, t in enumerate(shown)]
+    return {"id": q["id"], "kind": "main", "title": q["title"], "status": status,
+            "who": q.get("who", ""), "where": q.get("where", ""), "desc": q.get("desc", ""), "steps": steps,
+            "reward": f"結局：{state.ending.get('title', '')}" if state.ending else "",
+            "text": steps[-1]["text"] if steps else ""}
+
+
+def quest_updates(state: GameState) -> list[str]:
+    """檢查有沒有新出現或剛完成的支線任務，回傳要告訴玩家的訊息，並寫進紀錄。"""
+    messages = []
+    for q in state.quests:
+        before = state.quest_status.get(q["id"])
+        if before == "done":
+            continue
+        if q["done"] in state.flags:
+            state.quest_status[q["id"]] = "done"
+            messages.append(f"✅ 支線任務完成「{q['title']}」：{q.get('reward', '')}")
+        elif not before and q["start"] in state.flags:
+            state.quest_status[q["id"]] = "active"
+            hint = next((s["hint"] for s in reversed(q.get("steps", [])) if s["after"] in state.flags), "")
+            messages.append(f"📋 新的支線任務「{q['title']}」：{hint}")
+        else:
+            continue
+        append_log(state, {"type": "quest", "time": state.clock(), "quest": q["id"], "status": state.quest_status[q["id"]]})
     return messages
 
 
 def _check(state: GameState, cond: dict) -> bool:
     if "class" in cond and state.player.get("class") != cond["class"]:
         return False
+    if "flag" in cond and cond["flag"] not in state.flags:
+        return False
     if "searched" in cond and state.searches.get(cond["_loc"], 0) < cond["searched"]:
+        return False
+    if cond.get("enough_clues") and accuse_block(state) is not None:
         return False
     if "clues_at_least" in cond:
         have = sum(1 for c in cond["of"] if c in state.clues)
@@ -124,7 +190,8 @@ def search(state: GameState, loc_id: str) -> list[str]:
                        "found": [r.get("clue") or r.get("item") or r.get("flag") for r in found]})
     if not found:
         return [loc.get("nothing", "沒有新發現。")]
-    return [(f"🔎 新線索（{loc['name']}）：" if r.get("clue") else "🎒 " if r.get("item") else "") + r["text"] for r in found]
+    return ([(f"🔎 新線索（{loc['name']}）：" if r.get("clue") else "🎒 " if r.get("item") else "") + r["text"] for r in found]
+            + quest_updates(state))
 
 
 def accuse_block(state: GameState) -> str | None:
@@ -146,6 +213,7 @@ def accuse(state: GameState, suspect_id: str, evidence: list[str]) -> dict:
     if suspect_id != cfg["culprit"]:
         name = state.npcs[suspect_id].card["name"] if suspect_id in state.npcs else suspect_id
         state.ending = _ending(state, "infighting", suspect=name)
+        state.ending["suspect_id"] = suspect_id       # 結局小劇場要讓被指認的人登場
         row["result"] = "wrong"
         append_log(state, row)
         return {"status": "wrong", "text": state.ending["text"]}
@@ -173,9 +241,7 @@ def decide_fate(state: GameState, choice: str) -> dict:
     elif choice == "destroy" and "C08" in state.clues:
         state.ending = _ending(state, "human")
     else:
-        allies = [n.affinity for nid, n in state.npcs.items()
-                  if nid != state.endings["culprit"] and not n.card.get("volunteer")]   # 志願兵不影響結局平衡
-        avg = sum(allies) / len(allies)
+        avg = ally_average(state)   # 志願兵不影響結局平衡
         if avg >= 55:
             text = "大家都信任你的判斷，只有少數知道風險的人自願注射，撐住了最危險的前線；其他人以凡人之身並肩作戰。代價很沉重，但兵團沒有失去自己。"
         else:
@@ -193,6 +259,47 @@ def time_up(state: GameState) -> dict | None:
     state.ending = _ending(state, "empty_handed")
     append_log(state, {"type": "ending", "time": state.clock(), "choice": "time_up", **state.ending})
     return state.ending
+
+
+def ally_average(state: GameState) -> float:
+    """同盟（犯人和志願兵以外）的平均好感度。"""
+    allies = [n.affinity for nid, n in state.npcs.items()
+              if nid != state.endings["culprit"] and not n.card.get("volunteer")]
+    return sum(allies) / len(allies)
+
+
+def ending_scene_lines(state: GameState) -> list[dict]:
+    """這一局結局小劇場要播的台詞：依旗標、線索和平均好感度挑出符合的句子（規則由程式判定）。"""
+    if not state.ending:
+        return []
+    scene = state.endings.get("scenes", {}).get(state.ending["key"])
+    if not scene:
+        return []
+    avg = ally_average(state)
+
+    def ok(line: dict) -> bool:
+        return (("if" not in line or line["if"] in state.flags)
+                and ("if_not" not in line or line["if_not"] not in state.flags)
+                and ("if_clue" not in line or line["if_clue"] in state.clues)
+                and ("if_not_clue" not in line or line["if_not_clue"] not in state.clues)
+                and ("min_avg" not in line or avg >= line["min_avg"])
+                and ("max_avg" not in line or avg <= line["max_avg"]))
+
+    suspect = state.ending.get("suspect_id", "")
+    name = state.npcs[suspect].card["name"] if suspect in state.npcs else ""
+    out = []
+    for line in scene["lines"]:
+        if not ok(line):
+            continue
+        line = dict(line, text=line["text"].replace("{suspect}", name))
+        if line.get("speaker") == "@suspect":
+            line["speaker"] = suspect
+        if "stage" in line:
+            line["stage"] = [suspect if x == "@suspect" else x for x in line["stage"]]
+        out.append(line)
+    if out and "bg" not in out[0]:
+        out[0] = dict(out[0], bg=scene.get("bg"))
+    return out
 
 
 def _ending(state: GameState, key: str, **fmt) -> dict:

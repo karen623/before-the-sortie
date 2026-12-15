@@ -1,17 +1,15 @@
 """終端機版遊戲：建立角色、在營地調查、指認犯人。執行方式：python -m src.main"""
 from __future__ import annotations
 
-from .engine import GameState, load_json, save_log, talk
-from .game import (accuse, accuse_block, decide_fate, fate_options, give_items, new_game, npcs_at,
+from .engine import ACTION_MINUTES, TALK_TURNS, GameState, load_json, save_log, talk
+from .game import (accuse, accuse_block, decide_fate, fate_options, give_items, new_game, main_quest, npcs_at, quest_list,
                    search, suspect_ids, time_up)
 from .llm import LLMClient, load_config
 from .memory import load_embedder
-from .player import (PERSONALITIES, create_player, describe, load_saved_player,
-                     save_player)
-from .volunteers import load_volunteers
+from .player import create_player, describe, load_recruits, load_saved_player, normalize_saved, save_player
+from .volunteers import classmates
 
-TALK_TURNS = 5  # 一次對話行動最多說 5 句
-HELP = "（/end 離開｜/tone 換語氣｜/memory 看對方記得什麼）"
+HELP = "（/end 離開｜/memory 看對方記得什麼）"
 
 
 def ask(prompt: str, options: list[str]) -> int | None:
@@ -25,16 +23,12 @@ def ask(prompt: str, options: list[str]) -> int | None:
 
 
 def pick_player() -> dict:
-    saved = load_saved_player()
-    print("\n1 建立新角色")
+    saved = normalize_saved(load_saved_player())    # 不是預設志願兵的舊存檔不能用
     if saved:
+        print("\n1 選擇新的志願兵")
         print(f"2 使用上次的角色：{describe(saved)}")
-    print("3 使用範例角色（快速測試）")
-    choice = input("> ").strip()
-    if choice == "2" and saved:
-        return saved
-    if choice == "3":
-        return load_json("data/player_example.json")
+        if input("> ").strip() == "2":
+            return saved
     player = create_player()
     save_player(player)
     print(f"\n✅ 角色已建立並存檔：{describe(player)}")
@@ -42,9 +36,15 @@ def pick_player() -> dict:
 
 
 def show_status(state: GameState):
-    print(f"\n⏰ {state.clock()}｜剩餘行動 {state.actions_left} 次｜線索 {len(state.clues)} 條"
+    print(f"\n⏰ {state.clock()}｜剩餘時間 {state.time_left()}｜線索 {len(state.clues)} 條"
           + (f"｜道具：{'、'.join(state.items)}" if state.items else "")
           + ("｜✅ 已找回脊髓液" if "fluid_found" in state.flags else ""))
+    main = main_quest(state)
+    if main:
+        print(f"📌 主線「{main['title']}」：{main['text']}")
+    for q in quest_list(state):
+        if q["status"] == "active":
+            print(f"📋 支線「{q['title']}」（{q['who']}｜{q['where']}）：{q['text']}")
 
 
 def show_clues(state: GameState):
@@ -63,7 +63,7 @@ def conversation(state: GameState, llm, npc_id: str):
     _met.add(npc_id)
     for msg in give_items(state, npc_id):
         print(f"🎁 {msg}")
-    tone = state.player["personality"]
+    tone = state.player["personality"]   # 說話的語氣一律是角色建立時選的性格
     print(f"\n—— 你走向{npc.card['name']}。最多 {TALK_TURNS} 句 {HELP}")
     turns = 0
     while turns < TALK_TURNS:
@@ -77,11 +77,6 @@ def conversation(state: GameState, llm, npc_id: str):
             print("（還沒有記住任何事）" if not items else "")
             for m in items:
                 print(f"   {m.time} {'★' * m.importance} {m.text}")
-            continue
-        if text == "/tone":
-            print("可選語氣：" + "、".join(PERSONALITIES))
-            choice = input("換成：").strip()
-            tone = choice if choice in PERSONALITIES else tone
             continue
         r = talk(state, llm, npc_id, text, tone)
         sign = f"+{r['affinity_change']}" if r["affinity_change"] >= 0 else str(r["affinity_change"])
@@ -101,11 +96,11 @@ def visit(state: GameState, llm, loc_id: str):
     while True:
         print(f"\n📍 {loc['name']}：{loc['description']}")
         here = npcs_at(state, loc_id)
-        options = [f"和{state.npcs[n].card['name']}談話（30 分鐘）" for n in here] + ["搜索這裡（30 分鐘）", "離開"]
+        options = [f"和{state.npcs[n].card['name']}談話（{state.talk_minutes(n)} 分鐘）" for n in here] + ["搜索這裡（30 分鐘）", "離開"]
         idx = ask("要做什麼", options)
         if idx is None or idx == len(options) - 1:
             return
-        if not state.spend_action():
+        if not state.spend_action(state.talk_minutes(here[idx]) if idx < len(here) else ACTION_MINUTES):
             print("時間已經不夠了，飛艇就要出發。")
             return
         if idx < len(here):
@@ -113,7 +108,7 @@ def visit(state: GameState, llm, loc_id: str):
         else:
             for line in search(state, loc_id):
                 print(line)
-        if state.actions_left <= 0:
+        if state.time_over:
             return
 
 
@@ -166,25 +161,30 @@ def main():
     world = load_json("data/world.json")
 
     print("=== 出擊前夜 ===")
-    print(world["setting"])
+    for slide in world.get("prologue", []):          # 和網頁版首頁一樣的前情提要
+        print(f"\n【{slide['title']}】")
+        for line in slide["lines"]:
+            print(line)
+    if not world.get("prologue"):
+        print(world["setting"])
+    print()
     player = pick_player()
 
     print("\n載入長期記憶模型中……")
-    state = new_game(world, player, embedder=load_embedder(), volunteers=load_volunteers())
+    state = new_game(world, player, embedder=load_embedder(), volunteers=classmates(player, load_recruits()))
     mode = "模擬模式（不連 AI）" if config.mock else config.model
     print(f"對話模型：{mode}｜記憶模型：{state.embedder.name}")
     print("\n韓吉把你叫到醫療帳篷：「脊髓液全被偷了。拜託你，在 05:00 飛艇出發前查出真相。」")
     print("🔎 線索 C01：被撬開的藥品箱，旁邊畫有耶格爾派的標記")
     vols = [n for n in state.npcs.values() if n.card.get("volunteer")]
     if vols:
-        print("🤝 志願兵團：" + "、".join(f"{n.card['name']}（{state.locations[n.card['location']]['name']}）" for n in vols))
-    else:
-        print("🤝 想讓好友的角色加入？用 python -m src.volunteers export 匯出分享碼，再用 import 匯入好友的。")
+        print("🤝 同梯的志願兵也在營地裡值勤，各自注意到了一件小事，熟起來就會告訴你："
+              + "、".join(f"{n.card['name']}（{state.locations[n.card['location']]['name']}）" for n in vols))
 
     loc_ids = list(state.locations)
     try:
         while state.ending is None:
-            if state.actions_left <= 0:
+            if state.time_over:
                 print("\n⏰ 05:00，飛艇的引擎聲響起……")
                 if time_up(state) is None:
                     fate_flow(state)

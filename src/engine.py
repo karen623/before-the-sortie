@@ -11,7 +11,10 @@ from .prompts import available_clues, build_system_prompt
 
 START_MINUTE = 21 * 60          # 21:00
 END_MINUTE = 29 * 60            # 隔天 05:00
-ACTION_MINUTES = 30             # 每次行動消耗 30 分鐘
+ACTION_MINUTES = 30             # 移動以外的行動（搜索、指認）消耗 30 分鐘
+TALK_MINUTES = 15               # 一次對話消耗 15 分鐘
+VOLUNTEER_TALK_MINUTES = 10     # 和同梯志願兵聊一次只要 10 分鐘
+TALK_TURNS = 10                 # 一次對話最多說 10 句
 MAX_HISTORY = 6                 # 短期記憶：保留最近 6 則訊息（3 輪對話）
 MEMORY_TOP_K = 3                # 長期記憶：每次撈出最相關的 3 則
 NEGOTIATOR_BONUS = 1.5          # 交涉兵的好感度上升加成
@@ -54,11 +57,34 @@ class GameState:
     bonus_actions: int = 0
     endings: dict = field(default_factory=dict)
     ending: dict | None = None
+    quests: list = field(default_factory=list)       # 支線任務的設定（data/quests.json）
+    main_quest: dict | None = None                    # 主線任務的設定（data/quests.json 的 main）
+    quest_status: dict = field(default_factory=dict)  # 任務 id → "active" 或 "done"（只記已經出現的任務）
+
+    @property
+    def minutes_left(self) -> int:
+        """離飛艇出發還有幾分鐘（偵查兵多出的行動算進去）。"""
+        return END_MINUTE - START_MINUTE + self.bonus_actions * ACTION_MINUTES - self.minutes_used
 
     @property
     def actions_left(self) -> int:
-        total = END_MINUTE - START_MINUTE + self.bonus_actions * ACTION_MINUTES
-        return (total - self.minutes_used) // ACTION_MINUTES
+        """還夠做幾次 30 分鐘的行動。"""
+        return self.minutes_left // ACTION_MINUTES
+
+    def talk_minutes(self, npc_id: str) -> int:
+        """和這個人談一次要花幾分鐘：同梯志願兵 10 分鐘，其他人 15 分鐘。"""
+        npc = self.npcs.get(npc_id)
+        return VOLUNTEER_TALK_MINUTES if npc and npc.card.get("volunteer") else TALK_MINUTES
+
+    @property
+    def time_over(self) -> bool:
+        """連最短的一次對話（營地有同梯志願兵時是 10 分鐘）都不夠了，就算時間用完。"""
+        shortest = min([self.talk_minutes(n) for n in self.npcs] or [TALK_MINUTES])
+        return self.minutes_left < shortest
+
+    def time_left(self) -> str:
+        m = max(0, self.minutes_left)
+        return f"{m // 60}:{m % 60:02d}"
 
     def clock(self) -> str:
         m = (START_MINUTE + self.minutes_used) % (24 * 60)
@@ -71,11 +97,11 @@ class GameState:
             self.embedder = SimpleEmbedder()
         self.npcs[card["id"]] = NPCState(card=card, affinity=affinity, memory=MemoryStore(self.embedder))
 
-    def spend_action(self) -> bool:
-        """開始一次行動。時間不夠就回傳 False。"""
-        if self.actions_left <= 0:
+    def spend_action(self, minutes: int = ACTION_MINUTES) -> bool:
+        """開始一次行動（預設 30 分鐘，對話 15 分鐘）。時間不夠就回傳 False。"""
+        if self.minutes_left < minutes:
             return False
-        self.minutes_used += ACTION_MINUTES
+        self.minutes_used += minutes
         return True
 
 
