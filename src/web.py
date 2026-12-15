@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .engine import TALK_TURNS, load_json, talk
 from .game import (accuse, accuse_block, add_volunteers, decide_fate, ending_scene_lines, fate_options, give_items, new_game,
+                   fate_scene_lines, preview_endings,
                    hidden_quest_count, main_quest, npcs_at, quest_list,
                    search, suspect_ids, time_up)
 from .images import (PERSONAL_DIR, STATIC_DIR, ImageWorker, client_from_env, find, load_art,
@@ -138,6 +139,20 @@ class Session:
         lines = ending_scene_lines(self.state) if self.state else []
         return self.vn_scene(lines) if lines else None
 
+    def ending_previews(self) -> list:
+        """結局預覽（標題畫面的按鈕或網址加 #endings）：五個結局的結局畫面和小劇場。
+        每次都從 data/ 重新讀角色卡、結局和圖像設定，另外開一局暫時的（不存檔、不寫紀錄），
+        所以不用玩、不用重開伺服器，改完 JSON 重新整理就看得到；也不影響目前這一局。"""
+        world = load_json("data/world.json")
+        temp = new_game(world, self.player or player_from_recruit(RECRUITS[0]["id"], None, RECRUITS))
+        art = self.art
+        try:
+            self.art = load_art()
+            return [{"ending": dict(e, image=self.scene_image("endings", e["key"])), "scene": self.vn_scene(lines) if lines else None}
+                    for e, lines in preview_endings(temp)]
+        finally:
+            self.art = art
+
     def vn_scene(self, raw: list) -> dict:
         """把劇本整理成畫面要的格式：登場角色的立繪和名字、每句的說話者、站位（stage 沒寫就沿用上一句）、背景。
         說話的人一定站在畫面上；角色卡不存在的 id 一律略過。"""
@@ -164,7 +179,8 @@ class Session:
                 looks.pop(who, None)
             elif who and re.fullmatch(r"\w+", look) and self.figure(f"{who}-{look}"):
                 looks[who] = look
-                variants.setdefault(who, {})[look] = {"figure": self.figure(f"{who}-{look}"), "zoom": self.zoom(f"{who}-{look}")}
+                variants.setdefault(who, {})[look] = {"figure": self.figure(f"{who}-{look}"), "zoom": self.zoom(f"{who}-{look}"),
+                                                         "center": self.center(f"{who}-{look}")}
             bg = self.scene_image("locations", str(line["bg"])) if line.get("bg") else None
             lines.append({"speaker": who, "who": card(who).get("name", "") if who else "", "stage": list(stage),
                           "text": str(line.get("text", "")), "fx": str(line.get("fx", "")),
@@ -172,7 +188,8 @@ class Session:
                           "bg": bg if bg and not bg.endswith(".mp4") else None})
         def base(cid: str) -> str:   # 小劇場專用立繪 <id>-scene 優先，沒有就用遊戲畫面那張
             return cid + "-scene" if self.figure(cid + "-scene") else cid
-        cast = {cid: {"name": c.get("name", ""), "figure": self.figure(base(cid)), "zoom": self.zoom(base(cid)), "looks": variants.get(cid, {})}
+        cast = {cid: {"name": c.get("name", ""), "figure": self.figure(base(cid)), "zoom": self.zoom(base(cid)),
+                     "center": self.center(base(cid)), "looks": variants.get(cid, {})}
                 for cid, c in cards.items() if c}
         return {"bg": lines[0]["bg"] if lines else None, "cast": cast, "lines": lines}
 
@@ -296,6 +313,7 @@ class Session:
             "suspects": [{"id": n, "name": s.npcs[n].card["name"]} for n in suspect_ids(s)],
             "accuse_block": accuse_block(s),         # 不能指認的原因（可以指認時是 None）
             "fate_options": [{"id": k, "label": v} for k, v in fate_options(s)] if self.awaiting_fate else None,
+            "fate_scene": self.vn_scene(fate_scene_lines(s)) if self.awaiting_fate and fate_scene_lines(s) else None,
             "ending": s.ending and dict(s.ending, image=self.scene_image("endings", s.ending["key"])),
             "ending_scene": self.ending_scene(),     # 結局畫面之前先播的小劇場
             # 同梯志願兵：在哪裡、聊得多熟、是不是已經說出他知道的事（都由伺服器判定）
@@ -455,6 +473,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/state":
             with SESSION.lock:
                 self._json(SESSION.snapshot())
+        elif path == "/api/endings":
+            with SESSION.lock:
+                self._json({"endings": SESSION.ending_previews()})
         elif m := STATIC_IMG.match(path):              # 檔名用正規表示式限制，不能用 ../ 跑出資料夾
             self._file(ROOT / STATIC_DIR / m.group(1) / m.group(2))
         elif m := PERSONAL_IMG.match(path):

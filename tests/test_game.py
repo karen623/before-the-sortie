@@ -301,6 +301,49 @@ def test_magath_prompt_hides_truth():
     assert "絕不承認" in prompt and "貨艙" not in prompt
 
 
+def test_ending_preview_does_not_touch_the_game():
+    """結局預覽：五個結局都看得到（含支線道別台詞），但不改這一局的結局、旗標、線索和時間。"""
+    from src.game import preview_endings
+    state, _ = setup()
+    before = (state.ending, set(state.flags), set(state.clues), state.minutes_used)
+    previews = preview_endings(state)
+    assert [e["key"] for e, _ in previews] == list(state.endings["endings"])
+    assert all(lines for _, lines in previews)
+    human = dict((e["key"], lines) for e, lines in previews)["human"]
+    assert any(l.get("speaker") == "levi" for l in human)
+    infight = dict((e["key"], (e, lines)) for e, lines in previews)["infighting"]
+    assert infight[0]["suspect_id"] != state.endings["culprit"] and "{" not in infight[0]["text"]
+    assert (state.ending, set(state.flags), set(state.clues), state.minutes_used) == before
+
+
+def test_ending_preview_without_a_game():
+    """還沒開始任何一局也能預覽五個結局（伺服器每次從 data/ 重新組）。"""
+    import src.web as web
+    session = web.Session()
+    session.state = None
+    previews = session.ending_previews()
+    assert len(previews) == 5 and all(p["scene"] and p["scene"]["lines"] for p in previews)
+    assert session.state is None
+
+
+def test_fate_scene_before_choice():
+    """找回脊髓液後先有小劇場；知道韓吉的秘密（C08）才會多出風險的台詞；伺服器只在等待處置時給小劇場和選項。"""
+    from src.game import fate_scene_lines
+    import src.web as web
+    state, _ = setup()
+    lines = fate_scene_lines(state)
+    assert lines and lines[0]["bg"] and lines[-1]["speaker"] == "hange"
+    assert not any("風險" in l["text"] for l in lines)
+    state.clues["C08"] = "測試"
+    assert any("風險" in l["text"] for l in fate_scene_lines(state))
+    session = web.Session()
+    assert session.snapshot()["fate_scene"] is None
+    session.awaiting_fate = True
+    snap = session.snapshot()
+    assert snap["fate_scene"]["lines"] and [o["id"] for o in snap["fate_options"]][:2] == ["inject", "volunteers"]
+    assert "magath" in snap["fate_scene"]["cast"]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

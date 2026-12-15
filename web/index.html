@@ -189,6 +189,10 @@
   .ending > div { max-width: 520px; background: var(--panel); border: 1px solid var(--lamp-dim); border-radius: 14px; padding: 28px; }
   .ending h3 { font: 600 26px var(--serif); color: var(--lamp); margin: 0 0 12px; letter-spacing: .1em; }
   .ending img { width: 100%; border-radius: 10px; margin-bottom: 14px; display: block; }
+  /* 結局預覽在首頁上也能開，要蓋過首頁（20），但在小劇場（30）底下 */
+  #end-gallery, .ending.preview { z-index: 25; }
+  .end-list { display: grid; gap: 8px; margin: 14px 0; }
+  .end-list button { text-align: left; }
 
   /* 窄螢幕：改成由上往下排 */
   @media (max-width: 900px) {
@@ -253,6 +257,8 @@
   .home-intro .home-logo { height: clamp(130px, 22vh, 210px); }
   .home-start { padding: 12px 56px; font: 600 20px/1.4 var(--serif); letter-spacing: .4em; text-indent: .4em; border-radius: 4px;
                 box-shadow: 0 0 0 1px rgba(224,166,74,.4), 0 0 28px rgba(224,166,74,.35); animation: start-glow 2.6s ease-in-out infinite alternate; }
+  .home-endings { margin-top: 14px; background: transparent; border-color: transparent; color: var(--muted); font-size: 13px; letter-spacing: .2em; }
+  .home-endings:hover { color: var(--ink); border-color: var(--line); }
   @keyframes start-glow { to { box-shadow: 0 0 0 1px rgba(224,166,74,.6), 0 0 44px rgba(224,166,74,.55); } }
   @keyframes fade-in { from { opacity: 0; } }
 
@@ -264,10 +270,11 @@
   .vn-figure { position: absolute; z-index: 1; left: 0; right: 0; top: 4vh; bottom: 0; display: flex; justify-content: center; align-items: flex-end; overflow: hidden;
                pointer-events: none; }
   /* 每個登場角色一格：left 由站位決定；說話的人亮、其他人變暗 */
-  .vn-actor { position: absolute; bottom: 0; height: calc(96vh * var(--zoom, 1)); transform: translate(-50%, 24px); opacity: 0;
+  /* 站位對齊的是頭（--cx，data/art.json 的 portrait_center），不是圖的中間 */
+  .vn-actor { position: absolute; bottom: 0; height: calc(96vh * var(--zoom, 1)); transform: translate(calc(var(--cx, .5) * -100%), 24px); opacity: 0;
               transition: left .7s ease, opacity .6s ease, transform .6s ease, filter .4s ease; }
   .vn-actor.top { bottom: auto; top: 0; }
-  .vn-actor.on { opacity: 1; transform: translate(-50%, 0); }
+  .vn-actor.on { opacity: 1; transform: translate(calc(var(--cx, .5) * -100%), 0); }
   .vn-actor.dim { filter: brightness(.45) saturate(.6); }
   /* 換表情：舊的那張留在下面，新的一張從上面淡入，舊的再慢慢淡掉 */
   .vn-actor.ghost { pointer-events: none; transition: opacity .45s ease .3s, filter .4s ease; }
@@ -289,6 +296,10 @@
   .vn-text.narration { color: var(--muted); font-style: italic; }
   .vn-more { position: absolute; right: 28px; bottom: 14px; color: var(--lamp); font-size: 14px; animation: vn-blink 1s ease-in-out infinite; }
   .vn-more[hidden] { display: none; }
+  /* 小劇場最後一句的選項（例如找回脊髓液後的處置）：選項內容由伺服器給 */
+  .vn-choices { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+  .vn-choices[hidden] { display: none; }
+  .vn-choices button { padding: 10px 22px; font-size: 16px; }
   @keyframes vn-blink { 50% { opacity: .2; transform: translateY(3px); } }
   @media (prefers-reduced-motion: reduce) { .vn, .vn-bg, .vn.shake .vn-figure, .vn.shake .vn-bg, .vn-more { animation: none; } .vn-actor { transition: none; } }
 
@@ -421,7 +432,7 @@
       <div class="row" id="actions-row"></div>
       <div id="log"></div>
       <form class="say" id="say">
-        <input id="text" placeholder="先選一個人談話（每次對話 15 分鐘、同梯志願兵 10 分鐘，最多 10 句）" autocomplete="off" disabled>
+        <input id="text" placeholder="先選一個人談話（每次對話 30 分鐘、同梯志願兵 10 分鐘，最多 10 句）" autocomplete="off" disabled>
         <button class="primary" id="send" disabled>說</button>
       </form>
     </section>
@@ -479,6 +490,7 @@
       <h1>出擊前夜</h1>
     </div>
     <button class="primary home-start" id="home-start">開始調查</button>
+    <button class="home-endings" id="home-endings">結局預覽</button>
   </section>
   <section class="story" id="home-story" hidden aria-roledescription="投影片" aria-label="前情提要">
     <div class="story-bgs" id="story-bgs"></div>
@@ -518,6 +530,7 @@
   <div class="vn-box" id="vn-box" aria-live="polite">
     <div class="vn-name" id="vn-name"></div>
     <p class="vn-text" id="vn-text"></p>
+    <div class="vn-choices" id="vn-choices" hidden></div>
     <span class="vn-more" id="vn-more" aria-hidden="true">▼</span>
   </div>
 </section>
@@ -527,7 +540,12 @@
     <div class="home-actions"><button class="primary" id="confirm-yes">回首頁</button><button id="confirm-no">繼續遊戲</button></div></div>
 </div>
 <div class="ending" id="ending"><div><img id="end-img" alt="" hidden><h3 id="end-title"></h3><p id="end-text"></p>
-  <p class="stat" id="end-clues"></p><button class="primary" onclick="api('/api/new', {}, true)">再玩一次</button></div></div>
+  <p class="stat" id="end-clues"></p><button class="primary" id="end-again">回到首頁</button>
+  <button class="primary" id="end-back" hidden>回結局列表</button></div></div>
+<!-- 結局預覽（網址加 #endings）：不用玩完也能看每個結局的小劇場和結局畫面，不影響這一局 -->
+<div class="ending" id="end-gallery"><div><h3>結局預覽</h3>
+  <p class="stat">點一個結局，先播結局小劇場（可以按跳過），再顯示結局畫面。台詞是支線全部完成、大家都信任你的版本。改完 data/endings.json 後回到這個列表就會是新的內容，不用重開伺服器。這裡看的不會影響目前的進度。</p>
+  <div class="end-list" id="end-list"></div><button id="end-close">關閉預覽</button></div></div>
 
 <audio id="bgm" src="/audio/bgm.mp3" preload="auto"></audio>
 <script>
@@ -538,6 +556,7 @@ let entered = false;    // 是否已經從首頁進入遊戲（畫面狀態）
 let homeStage = "title"; // 首頁現在在哪一段：title 標題畫面 → story 前情提要 → create 建立角色（畫面狀態）
 let slideAt = 0;         // 前情提要目前在第幾頁
 let endingPlayed = null, endingPlaying = false;   // 結局小劇場播過哪一個結局、是否正在播
+let previewEnd = null, previewList = null;           // 結局預覽：正在看哪一個、五個結局的資料（只是畫面狀態）
 let pickStep = "grid";   // 建立角色：先在 "grid" 看角色卡，點一張進 "form" 看細節並確認（畫面狀態）
 const INTRO = {kind: "system", text: "韓吉把你叫到醫療帳篷：「脊髓液全被偷了。拜託你，在 05:00 飛艇出發前查出真相。」"};
 const SERVER_HINT = "連不上遊戲伺服器。請先在終端機執行 python -m src.web，再用瀏覽器打開 http://localhost:8000（不要直接點兩下打開 index.html）。";
@@ -755,7 +774,7 @@ function renderPlate() {
              <dt>身分</dt><dd>${esc(p.faction || "—")}</dd><dt>狀態</dt><dd>${talking ? `談話中・剩 ${s.talking.turns_left} 句` : "可以談話"}</dd>
              <dt>信賴</dt><dd class="wide">${hearts(p.affinity)}<div class="bar"><span style="width:${Math.max(0, Math.min(100, p.affinity))}%"></span></div></dd>`;
     if (talking) act = `<button onclick="api('/api/talk/end', {})">結束對話</button>`;
-    else if (!s.talking && !s.ending && !s.fate_options) act = `<button class="primary" onclick="api('/api/talk/start', {npc: '${p.id}'})">和${esc(p.name)}談話（${+p.talk_minutes || 15} 分鐘）</button>`;
+    else if (!s.talking && !s.ending && !s.fate_options) act = `<button class="primary" onclick="api('/api/talk/start', {npc: '${p.id}'})">和${esc(p.name)}談話（${+p.talk_minutes || 30} 分鐘）</button>`;
   }
   $("plate-stats").innerHTML = stats;
   $("plate-act").innerHTML = act;
@@ -804,7 +823,7 @@ function render() {
   }
   $("actions-row").innerHTML = row;
   $("text").disabled = $("send").disabled = !s.talking;
-  $("text").placeholder = s.talking ? `對${s.talking.name}說……` : "先選一個人談話（每次對話 15 分鐘、同梯志願兵 10 分鐘，最多 10 句）";
+  $("text").placeholder = s.talking ? `對${s.talking.name}說……` : "先選一個人談話（每次對話 30 分鐘、同梯志願兵 10 分鐘，最多 10 句）";
 
   $("clue-count").textContent = s.clues.length ? `(${s.clues.length})` : "";
   renderQuests(s);
@@ -819,6 +838,12 @@ function render() {
   $("accuse").disabled = locked || !!s.accuse_block;   // 能不能指認由伺服器判定，畫面只負責顯示
   $("accuse-note").innerHTML = s.accuse_block ? icon("alert") + " " + esc(s.accuse_block) : "";
 
+  // 找回脊髓液：先播小劇場，最後一句讓玩家選怎麼處置（選項由伺服器給），選了就送出、接著播對應的結局
+  if (!s.fate_options) fatePlayed = false;
+  else if (!fatePlayed && s.fate_scene && entered) {
+    fatePlayed = true;
+    playScene(s.fate_scene, () => {}, s.fate_options, (o) => api("/api/fate", {choice: o.id}));
+  }
   // 結局：第一次看到這個結局時先播結局小劇場，播完（或跳過）才顯示結局畫面
   const endKey = s.ending ? `${s.ending.key}|${s.ending.title}|${s.ending.text}` : null;
   if (!endKey) endingPlayed = null;
@@ -826,8 +851,10 @@ function render() {
     endingPlayed = endKey;
     if (s.ending_scene) { endingPlaying = true; playScene(s.ending_scene, () => { endingPlaying = false; render(); }); }
   }
-  $("ending").classList.toggle("show", !!s.ending && !endingPlaying);
-  if (s.ending) {
+  if (previewEnd) renderPreview();   // 結局預覽中：顯示預覽的結局，不看這一局的狀態
+  else { $("ending").classList.toggle("show", !!s.ending && !endingPlaying); $("ending").classList.remove("preview"); }
+  if (s.ending && !previewEnd) {
+    $("end-again").hidden = false; $("end-back").hidden = true;
     $("end-img").hidden = !s.ending.image;
     if (s.ending.image) $("end-img").src = s.ending.image;
     $("end-title").textContent = "【" + s.ending.title + "】";
@@ -916,14 +943,18 @@ function renderHome() {
 
 // ---- 小劇場（開場和結局共用）：一句一句的台詞，點一下先把這句打完，再點換下一句 ----
 let vnScene = null, vnDone = null, vnAt = 0, vnTimer = null, vnTyping = false;
-function playScene(sc, done) {
+let vnChoices = null, vnChoose = null;   // 最後一句要讓玩家選的選項，和選了之後要做的事
+let fatePlayed = false;                  // 找回脊髓液的小劇場播過了沒（畫面狀態）
+function playScene(sc, done, choices, choose) {
+  vnChoices = choices && choices.length ? choices : null; vnChoose = choose || null;
+  $("vn-choices").hidden = true;
   measureMusic();
   if (!sc || !sc.lines.length) { done(); return; }
   vnScene = sc; vnDone = done; vnAt = 0;
   $("vn-bg").style.backgroundImage = sc.bg ? `url("${sc.bg}")` : "";
   // 每個登場角色先放好（看不見），換句時再依站位出場；立繪用去背好的 png，沒有圖就顯示名字第一個字
   $("vn-figure").innerHTML = Object.entries(sc.cast || {}).map(([id, c]) =>
-    `<div class="vn-actor${c.zoom > 1 ? " top" : ""}" data-id="${esc(id)}" style="--zoom:${+c.zoom || 1}">
+    `<div class="vn-actor${c.zoom > 1 ? " top" : ""}" data-id="${esc(id)}" style="--zoom:${+c.zoom || 1};--cx:${c.center == null ? 0.5 : +c.center}">
       ${c.figure ? `<img src="${esc(c.figure)}" alt="${esc(c.name)}">` : `<div class="ph">${esc(c.name.slice(0, 1))}</div>`}</div>`).join("");
   $("home-vn").hidden = false;
   showLine(0);
@@ -951,7 +982,8 @@ function showLine(i) {
     const c = (vnScene.cast || {})[el.dataset.id], img = el.querySelector("img");
     if (c && img && on) {
       const v = (c.looks || {})[(line.looks || {})[el.dataset.id]], fig = v ? v.figure : c.figure, zoom = v ? v.zoom : c.zoom;
-      const apply = () => { img.src = fig; el.style.setProperty("--zoom", +zoom || 1); el.classList.toggle("top", zoom > 1); };
+      const cx = v ? v.center : c.center;
+      const apply = () => { img.src = fig; el.style.setProperty("--zoom", +zoom || 1); el.style.setProperty("--cx", cx == null ? 0.5 : +cx); el.classList.toggle("top", zoom > 1); };
       if (img.getAttribute("src") === fig) apply();
       else if (!wasOn || matchMedia("(prefers-reduced-motion: reduce)").matches) apply();
       else crossfade(el, apply, fig, wasDim);
@@ -960,17 +992,42 @@ function showLine(i) {
   });
   el.classList.toggle("narration", !line.who);
   $("vn-more").hidden = true;
+  $("vn-choices").hidden = true;
   if (line.fx === "shake") { $("home-vn").classList.remove("shake"); void $("home-vn").offsetWidth; $("home-vn").classList.add("shake"); }
   const chars = [...line.text];
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = line.text; vnTyping = false; $("vn-more").hidden = false; return; }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = line.text; vnTyping = false; lineDone(); return; }
   let n = 0;
   el.textContent = "";
   vnTyping = true;
   vnTimer = setInterval(() => {
     el.textContent = chars.slice(0, ++n).join("");
-    if (n >= chars.length) { clearInterval(vnTimer); vnTyping = false; $("vn-more").hidden = false; }
+    if (n >= chars.length) { clearInterval(vnTimer); vnTyping = false; lineDone(); }
   }, 45);
 }
+// 一句打完：一般是顯示 ▼ 等玩家點；有選項的小劇場在最後一句改成顯示選項
+function lineDone() {
+  const last = vnScene && vnAt === vnScene.lines.length - 1;
+  if (last && vnChoices) {
+    $("vn-more").hidden = true;
+    $("vn-choices").innerHTML = vnChoices.map((o, i) => `<button class="primary" data-i="${i}">${esc(o.label)}</button>`).join("");
+    $("vn-choices").hidden = false;
+  } else $("vn-more").hidden = false;
+}
+// 跳過：有選項的話跳到最後一句等玩家選，不能直接略過選擇
+function skipScene() {
+  if (!vnScene) return;
+  if (!vnChoices) { endScene(); return; }
+  if (vnAt !== vnScene.lines.length - 1) showLine(vnScene.lines.length - 1);
+  if (vnTyping) nextLine();
+}
+$("vn-choices").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-i]");
+  if (!b || !vnChoices) return;
+  const choice = vnChoices[+b.dataset.i], choose = vnChoose;
+  vnDone = null;
+  endScene();
+  if (choose) choose(choice);
+});
 // 同一個角色換表情：先複製一份舊的留在原地（保持換句前的明暗，不會先閃亮一下），
 // 本體換上新圖後從上面淡入，舊的再淡掉；新圖載入完才開始，避免閃一下空白
 function crossfade(el, apply, fig, wasDim) {
@@ -993,25 +1050,71 @@ function crossfade(el, apply, fig, wasDim) {
   (pre.decode ? pre.decode() : Promise.resolve()).then(go, go);
 }
 function nextLine() {
-  if (vnTyping) { clearInterval(vnTimer); vnTyping = false; $("vn-text").textContent = vnScene.lines[vnAt].text; $("vn-more").hidden = false; return; }
+  if (!vnScene) return;
+  if (vnTyping) { clearInterval(vnTimer); vnTyping = false; $("vn-text").textContent = vnScene.lines[vnAt].text; lineDone(); return; }
   if (vnAt < vnScene.lines.length - 1) showLine(vnAt + 1);
-  else endScene();
+  else if (!vnChoices) endScene();      // 有選項時一定要選一個才會結束
 }
 function endScene() {
   clearInterval(vnTimer);
   $("home-vn").classList.remove("shake");
   $("home-vn").hidden = true;
+  $("vn-choices").hidden = true;
   const done = vnDone;
-  vnScene = vnDone = null;
+  vnScene = vnDone = vnChoices = vnChoose = null;
   if (done) done();
 }
+// ---- 結局預覽（網址 #endings）：資料都由伺服器的 /api/endings 給，這裡只負責播放和顯示 ----
+async function openEndings() {
+  // 每次打開都重新向伺服器拿：改完 data/endings.json 不用重開伺服器
+  try { previewList = (await (await fetch("/api/endings")).json()).endings; } catch (e) { previewList = []; }
+  $("end-list").innerHTML = previewList.length
+    ? previewList.map((p, i) => `<button onclick="playPreview(${i})">【${esc(p.ending.title)}】</button>`).join("")
+    : '<p class="stat">讀不到結局資料，請確認伺服器有開，以及 data/endings.json 的格式。</p>';
+  previewEnd = null;
+  $("ending").classList.remove("show", "preview");
+  $("end-gallery").classList.add("show");
+}
+function playPreview(i) {
+  const p = previewList[i];
+  $("end-gallery").classList.remove("show");
+  const show = () => { previewEnd = p; renderPreview(); };
+  if (p.scene) playScene(p.scene, show); else show();
+}
+function renderPreview() {
+  const e = previewEnd.ending;
+  $("end-img").hidden = !e.image;
+  if (e.image) $("end-img").src = e.image;
+  $("end-title").textContent = "【" + e.title + "】";
+  $("end-text").textContent = e.text;
+  $("end-clues").textContent = "（結局預覽）";
+  $("end-again").hidden = true; $("end-back").hidden = false;
+  $("ending").classList.add("show", "preview");
+}
+function closeEndings() {
+  previewEnd = null;
+  $("end-gallery").classList.remove("show");
+  if (location.hash === "#endings") history.replaceState(null, "", location.pathname);
+  render();
+}
+$("end-back").addEventListener("click", openEndings);
+// 結局看完：開新的一局（同一個志願兵）並回到標題畫面
+$("end-again").addEventListener("click", async () => {
+  await api("/api/new", {}, true);
+  endingPlayed = null; entered = false; pickStep = "grid"; homeStage = "title";
+  render();
+});
+$("home-endings").addEventListener("click", openEndings);
+$("end-close").addEventListener("click", closeEndings);
+window.addEventListener("hashchange", () => { if (location.hash === "#endings") openEndings(); });
+
 $("home-vn").addEventListener("click", (e) => { if (e.target.closest("button")) return; nextLine(); });
-$("vn-skip").addEventListener("click", endScene);
+$("vn-skip").addEventListener("click", skipScene);
 addEventListener("keydown", (e) => {
   if ($("home-vn").hidden || e.metaKey || e.ctrlKey || e.altKey) return;
   // 同一個按鍵不要再傳給前情提要或遊戲畫面（不然跳過小劇場時會連下一段一起跳過）
   if (["Enter", " ", "ArrowRight", "PageDown"].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); nextLine(); }
-  else if (e.key === "Escape") { e.stopImmediatePropagation(); endScene(); }
+  else if (e.key === "Escape") { e.stopImmediatePropagation(); skipScene(); }
   else e.stopImmediatePropagation();
 });
 
@@ -1187,7 +1290,7 @@ setInterval(() => { if (state && state.images.pending && !document.hidden) api("
 renderTabs();
 if (location.protocol === "file:") log.push({kind: "error", text: "⚠️ " + SERVER_HINT});
 log.push(INTRO);
-if (location.protocol !== "file:") api("/api/state"); else renderLog();
+if (location.protocol !== "file:") api("/api/state").then(() => { if (location.hash === "#endings") openEndings(); }); else renderLog();
 </script>
 </body>
 </html>

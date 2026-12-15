@@ -12,6 +12,60 @@
   "min_evidence": 2,
   "min_clues_to_accuse": 6,
   "confession": "馬加特沉默了很久，終於開口：「……我不能讓島上的人拿著那種力量。戰爭結束後，誰來保證你們不會成為下一場災難？」他交出了藏在補給船貨艙的脊髓液。",
+  "fate_scene": {
+    "_說明": "指認成功、找回脊髓液之後播的小劇場。格式和結局小劇場一樣（可以用 if／if_clue 等條件）。最後一句播完會讓玩家選擇怎麼處置脊髓液，選項由程式決定（知道韓吉的秘密 C08 才有「銷毀」）。",
+    "bg": "port",
+    "lines": [
+      {
+        "narration": true,
+        "stage": [
+          "magath"
+        ],
+        "text": "補給船的貨艙深處，馬加特親手搬出了那只木箱。"
+      },
+      {
+        "speaker": "magath",
+        "text": "……拿去吧。但你們要想清楚，這東西會把人變成什麼。"
+      },
+      {
+        "narration": true,
+        "stage": [
+          "hange"
+        ],
+        "text": "韓吉打開木箱，一支一支數過去。一支都沒有少。"
+      },
+      {
+        "speaker": "hange",
+        "look": "surprised",
+        "text": "全部都在……！太好了，真的太好了！"
+      },
+      {
+        "speaker": "armin",
+        "stage": [
+          "hange",
+          "armin"
+        ],
+        "look": "think",
+        "text": "可是，馬加特說的話……我們真的不用再想一想嗎？"
+      },
+      {
+        "if_clue": "C08",
+        "speaker": "hange",
+        "look": "normal",
+        "text": "……其實我的筆記上，寫著注射之後的風險。我一直不敢說出口。"
+      },
+      {
+        "if_clue": "C08",
+        "speaker": "armin",
+        "text": "如果那個風險是真的，也許……不用它，才是對的。"
+      },
+      {
+        "speaker": "hange",
+        "look": "normal",
+        "text": "飛艇出發前，總得有個決定。這是你找回來的——就由你來決定吧。"
+      }
+    ]
+  },
   "not_enough": "馬加特冷笑一聲：「證據呢？憑這些就想定我的罪？」你的證據還不夠，他根本不當一回事。",
   "endings": {
     "infighting": {

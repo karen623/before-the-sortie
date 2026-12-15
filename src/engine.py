@@ -12,7 +12,7 @@ from .prompts import available_clues, build_system_prompt
 START_MINUTE = 21 * 60          # 21:00
 END_MINUTE = 29 * 60            # 隔天 05:00
 ACTION_MINUTES = 30             # 移動以外的行動（搜索、指認）消耗 30 分鐘
-TALK_MINUTES = 15               # 一次對話消耗 15 分鐘
+TALK_MINUTES = 30               # 和主要角色談一次消耗 30 分鐘
 VOLUNTEER_TALK_MINUTES = 10     # 和同梯志願兵聊一次只要 10 分鐘
 TALK_TURNS = 10                 # 一次對話最多說 10 句
 MAX_HISTORY = 6                 # 短期記憶：保留最近 6 則訊息（3 輪對話）
@@ -72,7 +72,7 @@ class GameState:
         return self.minutes_left // ACTION_MINUTES
 
     def talk_minutes(self, npc_id: str) -> int:
-        """和這個人談一次要花幾分鐘：同梯志願兵 10 分鐘，其他人 15 分鐘。"""
+        """和這個人談一次要花幾分鐘：同梯志願兵 10 分鐘，其他人 30 分鐘。"""
         npc = self.npcs.get(npc_id)
         return VOLUNTEER_TALK_MINUTES if npc and npc.card.get("volunteer") else TALK_MINUTES
 
@@ -98,7 +98,7 @@ class GameState:
         self.npcs[card["id"]] = NPCState(card=card, affinity=affinity, memory=MemoryStore(self.embedder))
 
     def spend_action(self, minutes: int = ACTION_MINUTES) -> bool:
-        """開始一次行動（預設 30 分鐘，對話 15 分鐘）。時間不夠就回傳 False。"""
+        """開始一次行動（預設 30 分鐘；對話依對象，見 talk_minutes）。時間不夠就回傳 False。"""
         if self.minutes_left < minutes:
             return False
         self.minutes_used += minutes

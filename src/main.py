@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .engine import ACTION_MINUTES, TALK_TURNS, GameState, load_json, save_log, talk
-from .game import (accuse, accuse_block, decide_fate, fate_options, give_items, new_game, main_quest, npcs_at, quest_list,
+from .game import (accuse, accuse_block, decide_fate, fate_options, fate_scene_lines, give_items, new_game, main_quest, npcs_at, quest_list,
                    search, suspect_ids, time_up)
 from .llm import LLMClient, load_config
 from .memory import load_embedder
@@ -141,7 +141,12 @@ def accuse_flow(state: GameState) -> bool:
 
 
 def fate_flow(state: GameState):
-    print("\n💉 脊髓液找回來了。飛艇出發前，你要怎麼處置它？")
+    print("\n💉 脊髓液找回來了。")
+    for line in fate_scene_lines(state):          # 找回脊髓液的小劇場，用文字逐句印出
+        who = line.get("speaker", "")
+        name = state.npcs[who].card["name"] if who in state.npcs and not line.get("narration") else ""
+        print(f"  {name}：「{line['text']}」" if name else f"  （{line['text']}）")
+    print("\n飛艇出發前，你要怎麼處置它？")
     options = fate_options(state)
     idx = None
     while idx is None:

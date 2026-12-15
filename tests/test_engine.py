@@ -50,16 +50,17 @@ def test_time():
     assert not state.spend_action() and state.clock() == "05:00"
 
 
-def test_talk_takes_fifteen_minutes():
-    """對話一次 15 分鐘：剩 15 分鐘時還能談一次，但不能搜索；談完才算時間用完。"""
+def test_talk_takes_thirty_minutes():
+    """和主要角色談一次 30 分鐘、最多 10 句；剩 30 分鐘時還能談一次，談完才算時間用完。"""
     from src.engine import TALK_MINUTES, TALK_TURNS
-    assert TALK_MINUTES == 15 and TALK_TURNS == 10
+    assert TALK_MINUTES == 30 and TALK_TURNS == 10
     state, _ = new_game()
-    assert state.spend_action(TALK_MINUTES) and state.clock() == "21:15" and state.time_left() == "7:45"
-    for _ in range(15):
+    assert state.talk_minutes("hange") == 30
+    assert state.spend_action(TALK_MINUTES) and state.clock() == "21:30" and state.time_left() == "7:30"
+    for _ in range(14):
         assert state.spend_action()
-    assert state.clock() == "04:45" and not state.time_over
-    assert not state.spend_action() and state.spend_action(TALK_MINUTES)
+    assert state.clock() == "04:30" and not state.time_over
+    assert state.spend_action(TALK_MINUTES)
     assert state.time_over and state.time_left() == "0:00"
 
 
@@ -72,7 +73,7 @@ def test_volunteer_talk_takes_ten_minutes():
     p = player_from_recruit("courier")
     state = start(load_json("data/world.json"), p, volunteers=classmates(p, load_recruits()))
     assert VOLUNTEER_TALK_MINUTES == 10
-    assert state.talk_minutes("vol_scout") == 10 and state.talk_minutes("hange") == 15
+    assert state.talk_minutes("vol_scout") == 10 and state.talk_minutes("hange") == 30
     assert state.spend_action(state.talk_minutes("vol_scout")) and state.clock() == "21:10"
     state.minutes_used = state.minutes_left + state.minutes_used - 10     # 只剩 10 分鐘
     assert not state.time_over and not state.spend_action(state.talk_minutes("hange"))

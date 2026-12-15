@@ -331,7 +331,7 @@
   },
   "_portrait_shift_說明": "置中之後還想微調時才用：遊戲畫面立繪的左右位移（畫面寬的百分比，正數往右）；平常留空",
   "portrait_shift": {},
-  "_portrait_center_說明": "遊戲畫面立繪的頭在圖裡的水平位置（占圖寬的比例，0.5 = 正中間），畫面會把這個位置對齊「左邊操作面板右緣到畫面右緣」的正中間。用 swift tools/center.swift web/img/characters/<id>.png 量；沒寫的角色當作 0.5",
+  "_portrait_center_說明": "遊戲畫面立繪的頭在圖裡的水平位置（占圖寬的比例，0.5 = 正中間），遊戲畫面會把這個位置對齊「左邊操作面板右緣到畫面右緣」的正中間，小劇場會把它對齊角色的站位。用 swift tools/center.swift web/img/characters/<id>.png 量；沒寫的角色當作 0.5",
   "portrait_center": {
     "annie": 0.475,
     "armin": 0.515,
@@ -347,6 +347,10 @@
     "recruit-medic": 0.462,
     "recruit-scout": 0.475,
     "recruit-swordswoman": 0.475,
-    "recruit-veteran": 0.468
+    "recruit-veteran": 0.468,
+    "armin-scene": 0.51,
+    "armin-think": 0.5,
+    "hange-scene": 0.464,
+    "hange-surprised": 0.491
   }
 }

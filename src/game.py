@@ -242,11 +242,7 @@ def decide_fate(state: GameState, choice: str) -> dict:
         state.ending = _ending(state, "human")
     else:
         avg = ally_average(state)   # 志願兵不影響結局平衡
-        if avg >= 55:
-            text = "大家都信任你的判斷，只有少數知道風險的人自願注射，撐住了最危險的前線；其他人以凡人之身並肩作戰。代價很沉重，但兵團沒有失去自己。"
-        else:
-            text = "願意承擔風險的人很少，大家彼此還不夠信任。前線很快就被突破，你們帶著遺憾出擊了。"
-        state.ending = _ending(state, "bitter", volunteer_text=text)
+        state.ending = _ending(state, "bitter", volunteer_text=_bitter_text(avg))
         state.ending["avg_affinity"] = round(avg, 1)
     append_log(state, {"type": "ending", "time": state.clock(), "choice": choice, **state.ending})
     return state.ending
@@ -272,7 +268,15 @@ def ending_scene_lines(state: GameState) -> list[dict]:
     """這一局結局小劇場要播的台詞：依旗標、線索和平均好感度挑出符合的句子（規則由程式判定）。"""
     if not state.ending:
         return []
-    scene = state.endings.get("scenes", {}).get(state.ending["key"])
+    return _scene_lines(state, state.endings.get("scenes", {}).get(state.ending["key"]), state.ending.get("suspect_id", ""))
+
+
+def fate_scene_lines(state: GameState) -> list[dict]:
+    """找回脊髓液之後、選擇處置之前播的小劇場（endings.json 的 fate_scene），條件寫法和結局小劇場一樣。"""
+    return _scene_lines(state, state.endings.get("fate_scene"), "")
+
+
+def _scene_lines(state: GameState, scene: dict | None, suspect: str) -> list[dict]:
     if not scene:
         return []
     avg = ally_average(state)
@@ -285,7 +289,6 @@ def ending_scene_lines(state: GameState) -> list[dict]:
                 and ("min_avg" not in line or avg >= line["min_avg"])
                 and ("max_avg" not in line or avg <= line["max_avg"]))
 
-    suspect = state.ending.get("suspect_id", "")
     name = state.npcs[suspect].card["name"] if suspect in state.npcs else ""
     out = []
     for line in scene["lines"]:
@@ -299,6 +302,34 @@ def ending_scene_lines(state: GameState) -> list[dict]:
         out.append(line)
     if out and "bg" not in out[0]:
         out[0] = dict(out[0], bg=scene.get("bg"))
+    return out
+
+
+def _bitter_text(avg: float) -> str:
+    if avg >= 55:
+        return "大家都信任你的判斷，只有少數知道風險的人自願注射，撐住了最危險的前線；其他人以凡人之身並肩作戰。代價很沉重，但兵團沒有失去自己。"
+    return "願意承擔風險的人很少，大家彼此還不夠信任。前線很快就被突破，你們帶著遺憾出擊了。"
+
+
+def preview_endings(state: GameState) -> list[tuple[dict, list[dict]]]:
+    """結局預覽：每個結局的結局畫面和小劇場台詞，不用玩完也能看。
+    用一份假的狀態來組，不改動這一局（不寫旗標、不寫紀錄）。台詞取「支線全部完成、知道韓吉的秘密、大家都信任你」的版本；
+    內鬨結局假設指認了第一位同盟角色。"""
+    from types import SimpleNamespace
+    scenes = state.endings.get("scenes", {})
+    flags = {line["if"] for sc in scenes.values() if isinstance(sc, dict) for line in sc.get("lines", []) if "if" in line}
+    allies = [nid for nid, n in state.npcs.items()
+              if nid != state.endings["culprit"] and not n.card.get("volunteer") and nid != "hange"]
+    fake_npcs = {nid: SimpleNamespace(card=n.card, affinity=80) for nid, n in state.npcs.items()}
+    out = []
+    for key in state.endings["endings"]:
+        fake = SimpleNamespace(endings=state.endings, npcs=fake_npcs, flags=flags, clues={"C08"}, ending=None)
+        suspect = allies[0] if allies else ""
+        name = state.npcs[suspect].card["name"] if suspect else ""
+        fake.ending = _ending(fake, key, suspect=name, volunteer_text=_bitter_text(80))
+        if key == "infighting":
+            fake.ending["suspect_id"] = suspect
+        out.append((fake.ending, ending_scene_lines(fake)))
     return out
 
 
