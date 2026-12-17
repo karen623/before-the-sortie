@@ -90,6 +90,7 @@ def build_cards(recruits: list[dict], player: dict, locations: dict, config: dic
             ],
             "clues": [{"id": clue["id"], "text": clue["text"], "requires_affinity": config["clue_affinity"]}],
             "extra_rules": ["你是原創的志願兵，不是原作人物，不要自稱和其他角色有特殊的過去。"],
+            "topics": list(config.get("topics", [])),
             "base_affinity": affinity,
         })
     return cards

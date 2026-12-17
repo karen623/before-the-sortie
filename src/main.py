@@ -65,6 +65,8 @@ def conversation(state: GameState, llm, npc_id: str):
         print(f"🎁 {msg}")
     tone = state.player["personality"]   # 說話的語氣一律是角色建立時選的性格
     print(f"\n—— 你走向{npc.card['name']}。最多 {TALK_TURNS} 句 {HELP}")
+    if npc.card.get("topics"):
+        print("   可以問問看：" + "／".join(npc.card["topics"]))
     turns = 0
     while turns < TALK_TURNS:
         text = input(f"\n{state.player['name']}〔{tone}〕> ").strip()

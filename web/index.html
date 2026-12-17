@@ -128,6 +128,9 @@
   .ev.deadline { color: var(--lamp); font-weight: 600; border-left: 3px solid var(--lamp); padding-left: 8px; }
   #actions.warn { color: var(--danger); }
   form.say { display: flex; gap: 8px; }
+  .topics { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .topics .label { font-size: 13px; color: var(--muted); }
+  .topics button { font-size: 13px; padding: 4px 10px; border-radius: 999px; color: var(--ink); background: var(--panel); }
   form.say input { flex: 1; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
   #locations { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   #locations button { text-align: left; padding: 12px; }
@@ -462,6 +465,7 @@
     <section class="pane" id="pane-talk">
       <div class="row" id="actions-row"></div>
       <div id="log"></div>
+      <div class="topics" id="topics" hidden></div>
       <form class="say" id="say">
         <input id="text" maxlength="200" placeholder="先選一個人談話（每次對話 30 分鐘、同梯志願兵 10 分鐘，最多 10 句）" autocomplete="off" disabled>
         <button class="primary" id="send" disabled>說</button>
@@ -890,6 +894,12 @@ function render() {
   }
   $("actions-row").innerHTML = row;
   $("text").disabled = $("send").disabled = !s.talking;
+  // 「可以問問看」：點了只是把問題填進輸入框，玩家可以改了再送出
+  const topics = (s.talking && s.talking.turns_left > 0 && s.talking.topics) || [];
+  $("topics").hidden = !topics.length;
+  $("topics").innerHTML = topics.length ? '<span class="label">可以問問看：</span>'
+    + topics.map((t, i) => `<button type="button" data-topic="${i}">${esc(t)}</button>`).join("") : "";
+  $("topics").querySelectorAll("button").forEach((b) => b.onclick = () => { $("text").value = topics[+b.dataset.topic]; $("text").focus(); });
   $("text").placeholder = s.talking ? `對${s.talking.name}說……` : "先選一個人談話（每次對話 30 分鐘、同梯志願兵 10 分鐘，最多 10 句）";
 
   $("clue-count").textContent = s.clues.length ? `(${s.clues.length})` : "";

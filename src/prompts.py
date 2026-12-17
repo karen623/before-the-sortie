@@ -59,9 +59,12 @@ def build_system_prompt(world: dict, card: dict, player: dict, affinity: int, se
         parts.append("【你可以透露的線索】（被問到相關的事時可以自然說出，不要主動一次全講；說出時把編號填進 clues）\n"
                      + bullets(f"{c['id']}：{c['text']}" for c in clues))
     if locked:
+        # locked_hint：角色卡寫好的「怎樣才會開口」的暗示（例如皮克一直喊冷），讓玩家知道可以做什麼，而不是只看到角色欲言又止
+        hint = f"\n{card['locked_hint']}聊天時自然地表現出來，不用每句都提。" if card.get("locked_hint") else ""
         parts.append("【你還沒說出口的事】\n你記得一件可能和這個案子有關的事，但現在還不夠信任對方，或時機還沒到，所以先不說。"
-                     "被問到案情時，不要假裝什麼都不知道，可以表現出猶豫、欲言又止（例如「……有件事，等我想清楚再跟你說」），"
-                     "讓對方知道你心裡有事；但不要說出或暗示具體內容，也不要自己編一件事出來。對方越真誠、越關心你，你越願意開口。")
+                     "被問到案情時，不要假裝什麼都不知道，可以表現出猶豫（例如「……有件事，等我想清楚再跟你說」），"
+                     "讓對方知道你心裡有事；但不要說出或暗示具體內容，也不要自己編一件事出來。對方越真誠、越關心你，你越願意開口。"
+                     + hint)
     if card.get("sees_player_clues"):
         known = bullets(f"{cid}：{text}" for cid, text in (player_clues or {}).items()) or "- （還沒有任何線索）"
         parts.append(f"【對方目前掌握的線索】\n{known}")

@@ -151,6 +151,8 @@ def _check(state: GameState, cond: dict) -> bool:
         return False
     if cond.get("enough_clues") and accuse_block(state) is not None:
         return False
+    if "any_clue" in cond and not any(c in state.clues for c in cond["any_clue"]):
+        return False
     if "clues_at_least" in cond:
         have = sum(1 for c in cond["of"] if c in state.clues)
         if have < cond["clues_at_least"]:

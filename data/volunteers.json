@@ -1,5 +1,5 @@
 {
-  "_說明": "志願兵團：玩家沒選的其他預設志願兵（data/recruits.json）開局時自動成為營地裡的 NPC。assign 決定每個人在哪裡、知道線索池裡的哪一條（沒寫到的人依 spots 與 clue_pool 輪流分配）；好感度達 clue_affinity 才會說出線索。線索池只能放大家都可能知道的公開小事，不能寫真相，也不能是指認用的證據。base_affinity 是初始好感，和玩家同出身再加 same_origin_bonus。",
+  "_說明": "志願兵團：玩家沒選的其他預設志願兵（data/recruits.json）開局時自動成為營地裡的 NPC。assign 決定每個人在哪裡、知道線索池裡的哪一條（沒寫到的人依 spots 與 clue_pool 輪流分配）；好感度達 clue_affinity 才會說出線索。線索池只能放大家都可能知道的公開小事，不能寫真相，也不能是指認用的證據。base_affinity 是初始好感，和玩家同出身再加 same_origin_bonus。。topics 是對話時顯示的「可以問問看」建議問題。",
   "base_affinity": 58,
   "same_origin_bonus": 7,
   "clue_affinity": 55,
@@ -57,6 +57,11 @@
       ]
     }
   },
+  "topics": [
+    "今晚值勤時有注意到什麼奇怪的事嗎？",
+    "你聽說了脊髓液的事嗎？",
+    "你覺得我接下來該去哪裡查？"
+  ],
   "clue_pool": [
     {
       "id": "C21",

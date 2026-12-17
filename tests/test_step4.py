@@ -72,7 +72,11 @@ def test_volunteer_becomes_npc_with_public_clue():
     clue = v.card["clues"][0]["id"]
     pool = {c["id"] for c in load_config()["clue_pool"]}
     assert clue in pool and clue not in state.endings["evidence_clues"]    # 公開線索，不能當指認證據
-    v.affinity = 60
+    need = load_config()["clue_affinity"]
+    v.affinity = need - 10                                                # 還不夠熟：不說
+    r = talk(state, llm, "vol_scout", "你今晚有看到什麼奇怪的事嗎？")
+    assert r["new_clues"] == []
+    v.affinity = need                                                     # 聊熟了才說
     r = talk(state, llm, "vol_scout", "你今晚有看到什麼奇怪的事嗎？")
     assert r["new_clues"] == [clue]
 

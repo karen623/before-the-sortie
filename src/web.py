@@ -346,7 +346,9 @@ class Session:
                         "volunteer": bool(s.npcs[n].card.get("volunteer"))}
                        for n in npcs_at(s, self.location)],
             "talking": self.talking and {"id": self.talking, "name": s.npcs[self.talking].card["name"],
-                                         "turns_left": self.turns_left, "avatar": self.avatar(self.talking)},
+                                         "turns_left": self.turns_left, "avatar": self.avatar(self.talking),
+                                         # 「可以問問看」：角色卡寫好的建議問題，只是幫玩家開頭，不影響規則
+                                         "topics": s.npcs[self.talking].card.get("topics", [])},
             "clues": [{"id": k, "text": v, "from": s.clue_from.get(k, "")}
                       for k, v in s.clues.items()],   # 依取得的先後順序
             "items": s.items,

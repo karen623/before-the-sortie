@@ -131,7 +131,7 @@ def test_accuse_needs_enough_clues():
         result = accuse(state, suspect, ["C01"])
         assert result["status"] == "locked" and "6" in result["text"]
     assert state.ending is None and "fluid_found" not in state.flags
-    state.clues.update({c: "x" for c in ("C02", "C03", "C04", "C09")})   # 5 條：還差 1 條
+    state.clues.update({c: "x" for c in ("C02", "C03", "C04", "C21")})   # 5 條：還差 1 條
     assert accuse_block(state)
     state.clues["C05"] = "x"                                              # 6 條：可以指認
     assert accuse_block(state) is None
@@ -139,14 +139,17 @@ def test_accuse_needs_enough_clues():
 
 def test_accuse_paths():
     state, _ = setup()
-    state.clues.update({c: "x" for c in ("C03", "C04", "C08", "C09", "C10")})   # 先湊滿 6 條線索
+    state.clues.update({c: "x" for c in ("C03", "C04", "C08", "C21", "C10")})   # 先湊滿 6 條線索
     assert accuse(state, "magath", ["C01"])["status"] == "not_enough"
-    state.clues.update({"C02": "x", "C05": "x"})
-    assert accuse(state, "magath", ["C02", "C05"])["status"] == "correct"
+    state.clues.update({"C02": "x", "C11": "x"})
+    need = state.endings["min_evidence"]
+    assert need == 3, "指認要 3 條證據：只靠一開始就拿得到的 C02、C11 不夠"
+    assert accuse(state, "magath", ["C02", "C11"])["status"] == "not_enough"
+    assert accuse(state, "magath", ["C02", "C11", "C04"])["status"] == "correct"
     assert "fluid_found" in state.flags
 
     state, _ = setup()
-    state.clues.update({c: "x" for c in ("C03", "C04", "C08", "C09", "C10")})
+    state.clues.update({c: "x" for c in ("C03", "C04", "C08", "C21", "C10")})
     assert accuse(state, "annie", [])["status"] == "wrong"
     assert state.ending["key"] == "infighting" and "亞妮" in state.ending["text"]
 
@@ -202,8 +205,8 @@ def test_side_quests_flow_and_rewards():
     give_items(state, "pieck")
     done = {q["id"] for q in quest_list(state) if q["status"] == "done"}
     assert {"horse", "kids", "letter", "blanket"} <= done
-    # 支線本身不給案件線索（只多了搜索原本就會找到的：醫療兵看標記的 C02、營火區的 C09）
-    assert set(state.clues) - clues_before <= {"C02", "C09"}
+    # 支線本身不給案件線索（只多了搜索原本就會找到的：醫療兵看標記的 C02）
+    assert set(state.clues) - clues_before <= {"C02"}
 
 
 def test_main_quest_follows_progress():
@@ -492,6 +495,91 @@ def test_prompt_marks_people_player_cannot_find():
     assert mark not in line(p, vol.card["full_name"]), "同梯志願兵找得到"
     state.flags.add(state.npcs["gabi_falco"].card["requires_flag"])
     assert mark not in line(prompt(), "葛比·布朗"), "找到孩子之後就可以叫玩家去問他們"
+
+
+def test_campfire_bottle_is_not_a_clue():
+    """營火區的空酒瓶只是氣氛描述：顯示一次、不登記成線索、不算進指認門檻；之後再搜就是「沒什麼新發現」。"""
+    state, _ = setup()
+    before = dict(state.clues)
+    first = search(state, "campfire")
+    assert any("空酒瓶" in line for line in first) and not any("新線索" in line for line in first)
+    assert state.clues == before
+    again = search(state, "campfire")
+    assert not any("空酒瓶" in line for line in again)
+
+
+def test_volunteers_point_the_way():
+    """同梯志願兵的線索是給玩家指路的（例如紅茶在補給船、孩子往森林去了），一開口就願意說。"""
+    cfg = load_json("data/volunteers.json")
+    assert cfg["clue_affinity"] <= cfg["base_affinity"]
+
+
+def test_main_quest_points_the_way():
+    """主線提示跟著拿到的線索指路：拿到 C11 → 去問港口附近的人；板車／箱子的線索 → 問港口的人；
+    指向補給船的線索夠多 → 去搜貨艙；提示不能提到玩家找不到的人。"""
+    from src.game import main_quest
+    state, _ = setup()
+    first = main_quest(state)["text"]
+    assert "韓吉" in first
+    state.clues["C11"] = "x"
+    assert "港口附近" in main_quest(state)["text"]
+    state.clues["C12"] = "x"
+    assert "箱子" in main_quest(state)["text"]
+    state.clues.update({"C04": "x", "C10": "x"})
+    assert "貨艙" in main_quest(state)["text"]
+    texts = [s["hint"] for s in load_json("data/quests.json")["main"]["steps"]]
+    for name in ("萊納", "米卡莎", "柯尼"):
+        assert not any(name in t for t in texts), name
+
+
+def test_annie_tells_after_horse_is_treated():
+    """亞妮有一條公開線索（聽到板車往港口去）：照顧好受傷的馬之後才說；說之前會一直提到受傷的馬（locked_hint）。
+    這條線索不是指認證據，也不能說出是誰。"""
+    from src.prompts import build_system_prompt
+    state, _ = setup()
+    annie = state.npcs["annie"].card
+    clue = next(c for c in annie["clues"] if c["id"] == "C12")
+    assert clue["requires_flag"] == "annie_horse" and "C12" not in state.endings["evidence_clues"]
+    assert "馬加特" not in clue["text"]
+    before = build_system_prompt(state.world, annie, state.player, 20, False, flags=state.flags)
+    assert "C12" not in before and annie["locked_hint"] in before
+    state.flags.add("annie_horse")
+    after = build_system_prompt(state.world, annie, state.player, 20, False, flags=state.flags)
+    assert "C12" in after and annie["locked_hint"] not in after
+
+
+def test_every_character_gives_the_player_something():
+    """每個主要角色（犯人除外）都有線索可以問；每個角色都有「可以問問看」的建議問題，
+    還有沒解鎖線索的角色要寫 locked_hint，讓玩家知道怎樣對方才會開口。"""
+    import glob
+    for f in glob.glob("data/characters/*.json"):
+        card = load_json(f)
+        assert 2 <= len(card.get("topics", [])) <= 4, card["id"]
+        assert all(len(t) <= 24 for t in card["topics"]), card["id"]
+        if card["id"] == "magath":
+            assert not card.get("clues")
+            continue
+        assert card.get("clues"), f"{card['id']} 什麼線索都沒有"
+        locked = [c for c in card["clues"] if c.get("requires_flag") or c.get("requires_affinity", 0) > card["base_affinity"]]
+        if locked:
+            assert card.get("locked_hint"), f"{card['id']} 沒寫怎樣才會開口"
+    for name in ("萊納", "米卡莎", "柯尼"):
+        for f in glob.glob("data/characters/*.json"):
+            assert not any(name in t for t in load_json(f)["topics"]), (f, name)
+
+
+def test_talk_shows_suggested_questions():
+    """對話中的快照帶有建議問題（主要角色和同梯志願兵都有），終端機版也會印出來。"""
+    from src.volunteers import classmates
+    from src.player import load_recruits, player_from_recruit
+    recruits = load_recruits()
+    player = player_from_recruit(recruits[0]["id"], None, recruits)
+    state = new_game(load_json("data/world.json"), player, volunteers=classmates(player, recruits))
+    vol = next(n for n in state.npcs.values() if n.card.get("volunteer"))
+    assert vol.card["topics"] == load_json("data/volunteers.json")["topics"]
+    import inspect
+    from src import main, web
+    assert "topics" in inspect.getsource(web) and "可以問問看" in inspect.getsource(main)
 
 
 if __name__ == "__main__":
