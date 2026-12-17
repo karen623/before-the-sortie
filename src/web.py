@@ -237,7 +237,7 @@ class Session:
         return out
 
     def guide(self) -> list:
-        """遊戲畫面的操作指南，規則數值由程式填入。"""
+        """遊戲畫面的遊戲指南，規則數值由程式填入。"""
         return guide_steps(load_json("data/world.json"), load_json("data/endings.json"))
 
     def home_scene(self) -> dict:

@@ -351,7 +351,8 @@ def faction_intro(world: dict, recruits: list[dict], data_dir: str = DATA) -> li
                 members.append({"id": cid, "name": load_json(path)["name"]})
         if f.get("recruits"):
             members += [{"id": "recruit-" + r["id"], "name": r["name"]} for r in recruits]
-        out.append({"name": str(f.get("name", "")), "tag": str(f.get("tag", "")), "text": str(f.get("text", "")),
+        tone = f.get("tone") if f.get("tone") in ("mine", "ally", "other") else "ally"
+        out.append({"name": str(f.get("name", "")), "tag": str(f.get("tag", "")), "tone": tone, "text": str(f.get("text", "")),
                     "members": members})
     return out
 

@@ -384,19 +384,22 @@
   .recruit-info[hidden] { display: none; }
   #home-error { color: var(--danger); min-height: 1em; margin: 0; font-size: 14px; }
   /* 選角前：派系介紹 */
-  .faction-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  @media (max-width: 900px) { .faction-grid { grid-template-columns: 1fr 1fr; } }
-  .faction { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--sky);
+  .faction-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 760px) { .faction-grid { grid-template-columns: 1fr; } }
+  .faction { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-left: 4px solid var(--sky);
              border-radius: 6px; background: var(--glass-2); }
   .faction.mine { border-left-color: var(--lamp); }
-  .faction h4 { margin: 0; display: flex; align-items: baseline; gap: 8px; font: 600 17px var(--serif); letter-spacing: .06em; }
-  .faction h4 small { font: 12px var(--sans); color: var(--sky); letter-spacing: 0; }
+  .faction.other { border-left-color: var(--danger); }
+  .faction h4 { margin: 0; display: flex; align-items: center; gap: 10px; font: 600 19px var(--serif); letter-spacing: .06em; color: var(--ink); }
+  .faction h4 small { font: 600 12px var(--sans); letter-spacing: .04em; padding: 2px 9px; border-radius: 999px; color: var(--sky); border: 1px solid currentColor; }
   .faction.mine h4 small { color: var(--lamp); }
-  .faction p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
-  .members { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: auto; padding-top: 4px; }
-  .members span { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink); }
-  .members img, .members i { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); background: var(--panel);
-                             display: inline-grid; place-items: center; font: normal 600 13px var(--serif); color: var(--muted); }
+  .faction.other h4 small { color: var(--danger); }
+  .faction p { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.6; }
+  .members { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: auto; padding-top: 2px; }
+  .members span { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 60px; font-size: 13px; color: var(--ink); text-align: center; }
+  .members img, .members i { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--line); background: var(--panel);
+                             display: grid; place-items: center; font: normal 600 22px var(--serif); color: var(--muted); }
+  .faction.mine .members img { border-color: var(--lamp-dim); }
   /* 遊戲畫面：互動式導覽（其他地方變暗，框出要介紹的按鈕） */
   #tour { position: fixed; inset: 0; z-index: 35; }
   #tour[hidden] { display: none; }
@@ -505,7 +508,7 @@
     <span class="stat" id="img-status"></span>
     <span class="spacer"></span>
     <button class="music-toggle" title="背景音樂">音樂</button>
-    <button id="guide-open">操作指南</button>
+    <button id="guide-open">遊戲指南</button>
     <button id="home-open">回首頁</button>
     <button id="restart">重新開始</button>
   </footer>
@@ -1242,49 +1245,65 @@ function pickRecruit(id, fill) {
 // ---- 派系介紹（選角前）：資料來自伺服器（data/world.json 的 factions），只是說明，不影響遊戲 ----
 function renderFactions(s) {
   $("faction-list").innerHTML = (s.factions || []).map((f) => {
-    const mine = f.members.some((m) => m.id.startsWith("recruit-"));
+    const tone = ["mine", "ally", "other"].includes(f.tone) ? f.tone : "ally";   // 標籤顏色：你的陣營／同盟／不在同盟裡
     const people = f.members.map((m) => `<span>${m.avatar ? `<img src="${esc(m.avatar)}" alt="">` : `<i>${esc(m.name.slice(0, 1))}</i>`}${esc(m.name)}</span>`).join("");
-    return `<section class="faction${mine ? " mine" : ""}"><h4>${esc(f.name)}${f.tag ? `<small>${esc(f.tag)}</small>` : ""}</h4>
+    return `<section class="faction ${tone}"><h4>${esc(f.name)}${f.tag ? `<small>${esc(f.tag)}</small>` : ""}</h4>
       <p>${esc(f.text)}</p>${people ? `<div class="members">${people}</div>` : ""}</section>`;
   }).join("");
 }
 $("factions-next").addEventListener("click", () => { homeStage = "create"; renderHome(); });
 $("factions-back").addEventListener("click", startStory);
 
-// ---- 操作指南：互動式導覽。依序框出左邊的分頁按鈕，其他地方變暗；新的一局一定要看完才能開始，右下角按鈕可以再看 ----
+// ---- 遊戲指南：互動式導覽。依序框出左邊的分頁按鈕，其他地方變暗；新的一局一定要看完才能開始，右下角按鈕可以再看 ----
 let tourAt = -1;   // 導覽進行到第幾步（-1 是沒有在導覽；只是畫面狀態）
 function startTour() {
   if (!(state.guide || []).length) return;
   tourAt = 0;
   $("tour").hidden = false;
   showTour();
+  clearInterval(tourTimer);
+  tourTimer = setInterval(placeTour, 100);
 }
 function showTour() {
-  const steps = state.guide, g = steps[tourAt], btn = document.querySelector(`#tabs button[data-tab="${g.target}"]`);
-  if (!btn) { nextTour(); return; }
+  const steps = state.guide, g = steps[tourAt];
+  if (!tourButton()) { nextTour(); return; }
   tab = g.target; renderTabs();             // 順便打開那個分頁，看得到裡面長什麼樣子
-  const r = btn.getBoundingClientRect(), hole = $("tour-hole"), tip = $("tour-tip");
-  Object.assign(hole.style, {left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px"});
-  $("tour-step").textContent = `操作指南 ${tourAt + 1} / ${steps.length}`;
+  $("tour-step").textContent = `遊戲指南 ${tourAt + 1} / ${steps.length}`;
   $("tour-title").textContent = g.title;
   $("tour-text").textContent = g.text;
   $("tour-next").textContent = tourAt < steps.length - 1 ? "下一步" : "開始調查";
+  tourRect = "";
+  placeTour();
+  $("tour-next").focus();
+}
+const tourButton = () => tourAt >= 0 && document.querySelector(`#tabs button[data-tab="${state.guide[tourAt].target}"]`);
+// 框和說明框跟著按鈕的位置走：剛開局時上面的地點名稱、頭像列還在載入，按鈕會往下移，
+// 所以導覽進行中每 0.1 秒檢查一次（視窗大小改變也一樣），位置變了就重新對齊
+let tourRect = "";
+function placeTour() {
+  const btn = tourButton();
+  if (!btn) return;
+  const r = btn.getBoundingClientRect(), key = [r.left, r.top, r.width, r.height].join();
+  if (key === tourRect) return;
+  tourRect = key;
+  const hole = $("tour-hole"), tip = $("tour-tip");
+  Object.assign(hole.style, {left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px"});
   // 說明框放在按鈕下方，左右不超出畫面；小箭頭指著按鈕中間
   const w = tip.offsetWidth, mid = r.left + r.width / 2, left = Math.max(12, Math.min(innerWidth - w - 12, mid - 40));
   Object.assign(tip.style, {left: left + "px", top: r.bottom + 14 + "px"});
   tip.style.setProperty("--ax", Math.max(14, Math.min(w - 14, mid - left)) + "px");
-  $("tour-next").focus();
 }
+let tourTimer = null;
 function nextTour() {
   if (tourAt < 0) return;
   if (tourAt < state.guide.length - 1) { tourAt++; showTour(); return; }
   tourAt = -1;
+  clearInterval(tourTimer);
   $("tour").hidden = true;
   tab = "talk"; renderTabs();
 }
 $("tour-next").addEventListener("click", nextTour);
 $("guide-open").addEventListener("click", startTour);
-addEventListener("resize", () => { if (tourAt >= 0) showTour(); });
 // 導覽中不能做別的事：鍵盤只能按 Enter、空白鍵或 → 到下一步（在其他快捷鍵之前攔下來）
 addEventListener("keydown", (e) => {
   if (tourAt < 0) return;

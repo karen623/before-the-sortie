@@ -367,7 +367,7 @@ def test_faction_intro_is_public():
 
 
 def test_guide_uses_real_rules():
-    """操作指南的數字由程式填入，和實際規則一致。"""
+    """遊戲指南的數字由程式填入，和實際規則一致。"""
     from src.engine import ACTION_MINUTES, TALK_MINUTES, TALK_TURNS, VOLUNTEER_TALK_MINUTES
     from src.game import guide_steps
     endings = load_json("data/endings.json")
