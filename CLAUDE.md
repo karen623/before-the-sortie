@@ -24,8 +24,9 @@ python -m src.images          # 生成所有還沒有的圖（需要 HF_TOKEN）
 | 檔案 | 負責 |
 |---|---|
 | `web/index.html` | 網頁畫面：首頁（標題畫面 → 韓吉與阿爾敏的開場小劇場 → 簡報式前情提要 → 先列出六張預設志願兵卡片，點進去才看細節並確認，只能改性格、不能自訂角色，沒有角色不能開局）＋ 2D 遊戲畫面：地點背景、右邊角色立繪與資料卡、右上頭像列、左邊對話／移動／線索／任務／志願兵團／指認分頁；結局前先播結局小劇場（和開場共用同一個對話框）。原生 HTML/CSS/JS，不用框架 |
-| `src/web.py` | 伺服器：Python 內建 http.server，提供 `/api/*` JSON 介面，單人一局 |
+| `src/web.py` | 伺服器：Python 內建 http.server，提供 `/api/*` JSON 介面。本機模式整台伺服器一局；雲端模式（`PUBLIC=1`）依瀏覽器送來的 `X-Session` 局編號各自一局，角色只放記憶體 |
 | `src/main.py` | 終端機版介面。遊戲規則改動時，網頁版和終端機版要一起確認 |
+| `requirements-cloud.txt` | 部署到 Render 免費方案用的套件（512MB 記憶體，不裝 PyTorch；雲端以 `PUBLIC=1`、`EMBEDDER=simple` 啟動）。新增套件時要判斷雲端是否也需要，部署步驟在 README |
 | `開始遊戲.command` | macOS 啟動檔：第一次自動建 .venv、裝套件，之後啟動伺服器並打開瀏覽器。修改啟動流程時，它和 README 的說明要一致 |
 | `src/llm.py` | 呼叫 LLM（Groq 或 Ollama，OpenAI 相容 API）、JSON 檢查與重試、模擬模式 |
 | `src/prompts.py` | 組 system prompt |
@@ -52,7 +53,7 @@ python -m src.images          # 生成所有還沒有的圖（需要 HF_TOKEN）
 - 畫面用的圖：角色立繪 `web/img/characters/<角色 id>.png`（多角度設定圖用 `<id>-turnaround`，立繪取最左邊的正面），代表玩家 `player`，地點背景 `web/img/locations/<地點 id>.png` 或 `.mp4`。綠幕去背在瀏覽器裡做（`index.html` 的 `frontCut()`）；其他背景用 `tools/portrait.swift`（macOS Vision）先做成透明 png 和 `<id>-face.png` 頭像（頭像由 `tools/face.swift` 以整顆頭為中心裁切，所有頭像框裡的頭都要置中）。遊戲畫面的立繪要置中在「左邊操作面板右緣到畫面右緣」之間：新圖用 `tools/center.swift` 量頭的位置，寫進 `data/art.json` 的 `portrait_center`。不加 Python 影像套件。沒有圖時顯示名字第一個字，不能讓遊戲壞掉。分頁、正在看哪個角色只是畫面狀態，不影響遊戲規則。
 - 顯示任何來自 LLM 或玩家的文字都要經過 `esc()` 跳脫，避免 HTML 注入。
 - 色彩用 `:root` 的 CSS 變數；新增元件沿用現有變數，不寫死顏色。
-- 伺服器只綁 `127.0.0.1`，不要改成對外開放。
+- 本機模式只綁 `127.0.0.1`，不要改成對外開放。只有雲端模式（`PUBLIC=1`，部署用）才對外開放，而且必須維持：每個局編號各自一局、不讀寫 `saves/player.json`、不提供 `saves/img/` 的個人圖片、限制請求大小和玩家一句話的長度。金鑰只能填在部署平台（Render）的環境變數設定裡。
 
 ## 角色與劇情
 

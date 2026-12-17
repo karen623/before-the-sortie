@@ -1,0 +1,4 @@
+# 雲端版（Render 免費方案，記憶體只有 512MB）用的套件：不裝 sentence-transformers / PyTorch，
+# 長期記憶改用內建的簡易版（環境變數 EMBEDDER=simple）。本機請用 requirements.txt。
+openai>=1.40
+python-dotenv>=1.0

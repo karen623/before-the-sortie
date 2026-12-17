@@ -8,6 +8,7 @@ import json
 import os
 import re
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -25,6 +26,15 @@ from .player import (CLASSES, ORIGINS, PERSONALITIES, PRONOUNS, load_recruits, l
 from .volunteers import VolunteerError, classmates, clean, volunteer_id
 
 PORT = int(os.getenv("PORT", "8000"))   # 預設 8000；同時開兩個時可以用 PORT=8001
+# 雲端模式（PUBLIC=1，部署到 Render 時用）：每個瀏覽器各自一局、角色只存在記憶體、對外開放連線。
+# 本機玩一律只綁 127.0.0.1，整台伺服器一局，角色存在 saves/player.json。
+PUBLIC = os.getenv("PUBLIC") == "1"
+HOST = (os.getenv("HOST") or "0.0.0.0") if PUBLIC else "127.0.0.1"   # 雲端模式在本機測試時可用 HOST=127.0.0.1
+MAX_SESSIONS = int(os.getenv("MAX_SESSIONS", "60"))   # 雲端同時保留的局數，滿了就丟掉最久沒動的
+SESSION_IDLE = 3 * 60 * 60                           # 雲端：一局超過 3 小時沒動就清掉
+SESSION_ID = re.compile(r"^[0-9a-f]{32}$")            # 瀏覽器自己產生的局編號（存在 localStorage，用 X-Session 標頭送來）
+MAX_BODY = 16 * 1024                                  # 一次請求最多 16KB
+MAX_SAY = 200                                         # 玩家一句話最多 200 字
 ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "web" / "index.html"
 STATIC_IMG = re.compile(r"^/img/(characters|locations|endings|ui)/([\w-]+\.(?:png|jpg|webp|mp4))$")
@@ -50,21 +60,38 @@ PLAYER_OPTIONS = {               # 首頁建立角色的選項（和終端機版
 }
 
 
-class Session:
-    """單人遊戲：整個伺服器只有一局，按「重新開始」就重開。"""
+_SHARED: dict = {}
+_SHARED_LOCK = threading.Lock()
 
-    def __init__(self):
+
+def shared() -> dict:
+    """所有局共用、只載入一次的東西：LLM 連線、畫風設定、生圖工作、記憶模型（E5 約 470MB，不能每局各載一份）。"""
+    with _SHARED_LOCK:
+        if not _SHARED:
+            art = load_art()
+            images = ImageWorker(client_from_env())
+            images.submit(static_jobs(art))
+            print("載入長期記憶模型中……")
+            _SHARED.update(llm=LLMClient(load_config()), art=art, images=images, embedder=load_embedder())   # LLMClient 也會讀入 .env
+        return _SHARED
+
+
+class Session:
+    """一局遊戲。本機模式整個伺服器只有一局（角色存在 saves/player.json）；
+    雲端模式每個瀏覽器各一局（persist=False：角色只放在記憶體，不寫進存檔）。按「重新開始」就重開。"""
+
+    def __init__(self, persist: bool = True):
         self.lock = threading.Lock()
-        self.llm = LLMClient(load_config())          # 也會讀入 .env
-        self.art = load_art()
-        self.images = ImageWorker(client_from_env())
-        print("載入長期記憶模型中……")
-        self.embedder = load_embedder()
+        self.persist = persist
+        self.saved_player: dict | None = None     # 雲端模式的角色（不存檔）
+        self.last_used = time.time()
+        res = shared()
+        self.llm, self.art, self.images, self.embedder = res["llm"], res["art"], res["images"], res["embedder"]
         self.reset()
 
     def reset(self):
-        self.images.submit(static_jobs(self.art))
-        self.player = normalize_saved(load_saved_player(), RECRUITS)   # 不是預設志願兵的舊存檔：回首頁重新選
+        saved = load_saved_player() if self.persist else self.saved_player
+        self.player = normalize_saved(saved, RECRUITS)   # 不是預設志願兵的舊存檔：回首頁重新選
         self.volunteers = classmates(self.player, RECRUITS) if self.player else []   # 同梯志願兵：玩家沒選的其他人
         self.talking = None
         if not self.player:          # 還沒建立角色：先停在首頁，不開局
@@ -276,7 +303,10 @@ class Session:
         if not player:
             raise VolunteerError("請先選擇一位志願兵。")
         player = clean(player) | {"recruit": player["recruit"]}
-        save_player(player)
+        if self.persist:
+            save_player(player)
+        else:
+            self.saved_player = player
         self.reset()
         return [{"kind": "system", "text": f"🪖 志願兵{player['name']}報到。"}]
 
@@ -285,7 +315,7 @@ class Session:
         if s is None:                # 首頁：只回傳建立角色需要的選項
             return {"player": None, "options": self.options(), "home_image": self.home_image(), "home_scene": self.home_scene(), "prologue": self.prologue(), "opening": self.opening_scene(),
                     "factions": self.factions(), "guide": self.guide(),
-                    "images": self.images.status(), "events": events or []}
+                    "images": self.images.status(), "preview": not PUBLIC, "events": events or []}
         return {
             "player": s.player,
             "options": self.options(),
@@ -341,6 +371,7 @@ class Session:
                             "avatar": self.avatar(volunteer_id(v))}
                            for v in self.volunteers if volunteer_id(v) in s.npcs],
             "images": self.images.status(),
+            "preview": not PUBLIC,                  # 結局預覽是開發用的，雲端版不給玩家看（會看到犯人是誰）
             "events": events or [],
         }
 
@@ -384,7 +415,8 @@ class Session:
         if not self.talking or not text.strip():
             return []
         s = self.state
-        r = talk(s, self.llm, self.talking, text.strip(), s.player.get("personality"))   # 語氣一律用角色的性格
+        text = text.strip()[:MAX_SAY]
+        r = talk(s, self.llm, self.talking, text, s.player.get("personality"))   # 語氣一律用角色的性格
         self.turns_left -= 1
         name = s.npcs[self.talking].card["name"]
         events = [{"kind": "player", "text": text.strip()},
@@ -442,7 +474,28 @@ class Session:
         self.awaiting_fate = False
         return []
 
-SESSION: Session | None = None
+SESSION: Session | None = None          # 本機模式唯一的一局
+SESSIONS: dict = {}                     # 雲端模式：局編號 → Session
+_SESSIONS_LOCK = threading.Lock()
+
+
+def session_for(sid: str | None) -> Session:
+    """找出這個請求的那一局。本機模式只有一局；雲端模式依瀏覽器送來的局編號，沒有就開新的一局。"""
+    if not PUBLIC:
+        return SESSION
+    now = time.time()
+    with _SESSIONS_LOCK:
+        for old in [k for k, v in SESSIONS.items() if now - v.last_used > SESSION_IDLE]:   # 很久沒動的局清掉
+            del SESSIONS[old]
+        if not sid or not SESSION_ID.match(sid):
+            sid = os.urandom(16).hex()      # 編號不合格式：給一個不會撞到別人的新編號（這種請求通常是直接打 API）
+        if sid not in SESSIONS:
+            if len(SESSIONS) >= MAX_SESSIONS:
+                del SESSIONS[min(SESSIONS, key=lambda k: SESSIONS[k].last_used)]
+            SESSIONS[sid] = Session(persist=False)
+        sess = SESSIONS[sid]
+        sess.last_used = now
+        return sess
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -450,10 +503,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        if not ctype.startswith(("image/", "video/")):
-            self.send_header("Cache-Control", "no-cache")   # 改了程式重新整理就生效（圖片網址自帶版本號，可以快取）
+        self.send_header("Cache-Control", self._cache(ctype))
         self.end_headers()
         self.wfile.write(body)
+
+    @staticmethod
+    def _cache(ctype: str) -> str:
+        """圖片、影片、音樂讓瀏覽器快取一天（圖片網址自帶版本號，換圖會換網址），雲端版才不會每次都重新下載、用掉流量；
+        網頁和 API 一律 no-cache，改了程式重新整理就生效。"""
+        return "public, max-age=86400" if ctype.startswith(("image/", "video/", "audio/")) else "no-cache"
 
     def _json(self, data: dict):
         self._send(200, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
@@ -480,6 +538,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_response(206)
         self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", self._cache(ctype))
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.send_header("Content-Length", str(end - start + 1))
@@ -491,27 +550,40 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")
         elif path == "/api/state":
-            with SESSION.lock:
-                self._json(SESSION.snapshot())
-        elif path == "/api/endings":
-            with SESSION.lock:
-                self._json({"endings": SESSION.ending_previews()})
+            sess = self._session()
+            with sess.lock:
+                self._json(sess.snapshot())
+        elif path == "/api/endings" and not PUBLIC:
+            sess = self._session()
+            with sess.lock:
+                self._json({"endings": sess.ending_previews()})
         elif m := STATIC_IMG.match(path):              # 檔名用正規表示式限制，不能用 ../ 跑出資料夾
             self._file(ROOT / STATIC_DIR / m.group(1) / m.group(2))
-        elif m := PERSONAL_IMG.match(path):
+        elif (m := PERSONAL_IMG.match(path)) and not PUBLIC:   # 個人圖片只給本機看
             self._file(ROOT / PERSONAL_DIR / m.group(1))
         elif m := AUDIO.match(path):
             self._file(ROOT / "web" / "audio" / m.group(1))
         else:
             self._send(404, b"not found", "text/plain")
 
+    def _session(self) -> Session:
+        return session_for(self.headers.get("X-Session"))
+
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
-        body = json.loads(self.rfile.read(length) or b"{}")
-        s = SESSION
+        if length > MAX_BODY:
+            self._send(413, b"too large", "text/plain")
+            return
+        try:
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except ValueError:
+            body = {}
+        if not isinstance(body, dict):
+            body = {}
+        s = self._session()
         routes = {
             "/api/new": lambda: (s.reset(), [])[1],
-            "/api/player/create": lambda: s.create_player(body if isinstance(body, dict) else {}),
+            "/api/player/create": lambda: s.create_player(body),
             "/api/move": lambda: s.move(body.get("location", "")),
             "/api/talk/start": lambda: s.start_talk(body.get("npc", "")),
             "/api/talk": lambda: s.say(body.get("text", "")),
@@ -541,10 +613,16 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     global SESSION
-    SESSION = Session()
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print(f"✅ 遊戲已啟動：打開瀏覽器到 http://localhost:{PORT}　（按 Ctrl+C 結束）")
-    if not SESSION.images.message:          # 有 HF_TOKEN 才提；沒有就照用現有的圖，不另外說明
+    if PUBLIC:
+        shared()                            # 先把記憶模型載好，第一位玩家才不用等
+    else:
+        SESSION = Session()
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    if PUBLIC:
+        print(f"✅ 雲端模式已啟動：{HOST}:{PORT}，每個瀏覽器各自一局")
+    else:
+        print(f"✅ 遊戲已啟動：打開瀏覽器到 http://localhost:{PORT}　（按 Ctrl+C 結束）")
+    if not shared()["images"].message:      # 有 HF_TOKEN 才提；沒有就照用現有的圖，不另外說明
         print("🖼️ 圖片：會在背景自動生成還沒有的圖")
     if os.getenv("OPEN_BROWSER") == "1":   # 由「開始遊戲.command」啟動時，自動打開畫面
         threading.Timer(0.5, webbrowser.open, args=[f"http://localhost:{PORT}"]).start()

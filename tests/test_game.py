@@ -431,6 +431,39 @@ def test_deadline_warning_waits_until_talk_ends():
     assert session.snapshot()["last_chance"] is True
 
 
+def test_public_mode_gives_each_browser_its_own_game():
+    """雲端模式：不同局編號各自一局、角色不寫進存檔；編號格式不對就開新的一局；局數有上限。"""
+    from src import web
+    saved = web.load_saved_player()
+    old = (web.PUBLIC, web.MAX_SESSIONS, dict(web.SESSIONS))
+    web.PUBLIC, web.MAX_SESSIONS = True, 3
+    web.SESSIONS.clear()
+    try:
+        a, b = "a" * 32, "b" * 32
+        sa, sb = web.session_for(a), web.session_for(b)
+        assert sa is not sb and web.session_for(a) is sa
+        assert sa.state is None, "雲端的新局不能讀到本機存檔的角色"
+        assert sa.snapshot()["preview"] is False, "雲端版不能有結局預覽（會看到犯人）"
+        sa.create_player({"recruit": web.RECRUITS[0]["id"]})
+        sa.state.log_path = os.devnull
+        assert sa.state and sb.state is None, "一個人建立角色不影響別人"
+        assert web.load_saved_player() == saved, "雲端模式不能寫進 saves/player.json"
+        sa.move("port")
+        assert sa.location == "port"
+        assert web.session_for("../etc") is not sa and len(web.SESSIONS) == 3
+        web.session_for("c" * 32)                     # 超過上限：丟掉最久沒動的
+        assert len(web.SESSIONS) == 3
+    finally:
+        web.PUBLIC, web.MAX_SESSIONS = old[0], old[1]
+        web.SESSIONS.clear(); web.SESSIONS.update(old[2])
+    assert web.HOST == "127.0.0.1" or web.PUBLIC, "本機模式只能綁 127.0.0.1"
+    assert web.Handler._cache("image/png").startswith("public") and web.Handler._cache("audio/mpeg").startswith("public")
+    assert web.Handler._cache("application/json; charset=utf-8") == "no-cache", "API 不能被快取"
+    pkgs = [l.split(">")[0].split("=")[0].strip().lower() for l in open("requirements-cloud.txt", encoding="utf-8")
+            if l.strip() and not l.startswith("#")]
+    assert pkgs and not {"sentence-transformers", "torch"} & set(pkgs), "雲端套件不能裝 PyTorch（512MB 跑不動）"
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

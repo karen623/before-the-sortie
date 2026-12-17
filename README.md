@@ -44,6 +44,43 @@ python -m tests.test_step4    # 測試志願兵團與圖像生成（不需要金
 
 對話中可以輸入 `/memory` 查看對方記得哪些事。
 
+## 放到網路上給別人玩（Render 免費方案）
+
+不想讓別人在自己電腦上安裝，可以把遊戲放到 [Render](https://render.com)，對方打開網址就能玩。GitHub Pages 和 Hugging Face 的 Static Space 只能放靜態網頁，跑不了 Python 伺服器和 AI 對話；Hugging Face 的 Docker Space 從 2026 年 7 月起免費帳號不能建立，所以改用 Render。
+
+1. 到 Render 用 GitHub 帳號註冊、登入。
+2. 按「New」→「Web Service」，選這個 GitHub repo（`before-the-sortie`）。
+3. 依下面填寫，其他保持預設：
+   - **Language**：Python 3
+   - **Branch**：main
+   - **Build Command**：`pip install -r requirements-cloud.txt`
+   - **Start Command**：`python -m src.web`
+   - **Instance Type**：Free
+4. 在同一頁的「Environment Variables」新增三個：
+   - `PUBLIC` = `1`（雲端模式）
+   - `EMBEDDER` = `simple`（免費方案記憶體只有 512MB，跑不動 E5 模型）
+   - `GROQ_API_KEY` = 你的 Groq 金鑰（**只填在這裡**，不要寫進任何檔案）
+5. 按「Deploy Web Service」，等狀態變成「Live」（大約 2～3 分鐘），上方的 `https://xxxx.onrender.com` 就是給別人的網址。
+
+之後推新的 commit 到 GitHub，Render 會自動重新部署。
+
+雲端模式（`PUBLIC=1`）和本機的差別：
+
+- **每個人各玩各的**：每個瀏覽器有自己的局編號（存在瀏覽器裡），重新整理還是同一局；換瀏覽器或清除網站資料就是新的一局。
+- **沒有「結局預覽」**：那是開發用的，會直接看到犯人是誰，雲端版標題畫面不顯示，伺服器也不提供資料。
+- **角色不存檔**：選的志願兵只放在伺服器記憶體裡；同時超過 60 局時，最久沒動的那局會被清掉。
+- **長期記憶用簡易版**：角色還是會記得你說過的話，只是比對沒有 E5 那麼準。本機照樣用 E5。
+- **15 分鐘沒人用會休眠**：下一個人打開要等大約 1 分鐘。休眠或 Render 重新啟動後，所有人的進度都會重來。
+- **流量每月 5GB**：每個人第一次打開大約要下載幾十 MB 的圖片和音樂（之後一天內有快取），大約夠一兩百人次。用完後，沒綁信用卡的話服務會停到下個月，不會扣款。
+- **所有人都用你的 Groq 金鑰**：免費方案每分鐘有次數上限，很多人同時玩時回應會變慢（程式會自動等待重試）。知道網址的人都能玩，不想開放時到 Render 的 Settings 按「Suspend Web Service」。
+- 對話紀錄會寫在 Render 主機的 `logs/`，休眠或重新部署就會清空，不會回到你的電腦。
+
+想在自己電腦上先試雲端模式：
+
+```bash
+PUBLIC=1 HOST=127.0.0.1 PORT=8002 EMBEDDER=simple python -m src.web
+```
+
 ## 遊戲畫面
 
 打開網頁會先看到**標題畫面**（徽章和「出擊前夜」；背景 `home.jpg` 緩慢推近、鳥飛過天空。`data/art.json` 的 `home_scene` 另外有讓巨人走動的設定，目前 `enabled` 為 false，巨人保持靜止）。按「開始調查」後先是韓吉發現脊髓液失竊、找阿爾敏商量的**開場小劇場**（多個角色的立繪＋下方對話框，說話的人會亮起來，台詞在 `data/world.json` 的 `opening_scene`，點畫面或按 Enter 換下一句），接著是簡報式的**前情提要**（內容在 `data/world.json` 的 `prologue`，可以按「跳過」或用左右方向鍵換頁），再來是**營地裡的人**：介紹調查兵團、志願兵、馬萊軍、馬萊戰士、反馬萊義勇軍和耶格爾派，附上各陣營成員的頭像（內容在 `data/world.json` 的 `factions`，只寫公開身分，不寫案情），看完才進入**建立角色**：第一次玩一定要先建立角色。畫面先列出 6 位預設志願兵的卡片（立繪、名字、出身與兵科；資料在 `data/recruits.json`，圖在 `web/img/characters/recruit-<id>.png`），點一張才會看到背景、個性和初始能力，確認前只能改性格（說話語氣），按「重新選擇角色」回到卡片。玩家不能自訂角色，伺服器也只接受這六位的編號；以前的自訂角色存檔會被當成沒有角色，回首頁重新選。選好後才會開局，角色存在 `saves/player.json`。之後再打開也是直接看到這六張卡片：按下方的「繼續上一局」回到進行中的那一局，或選一位志願兵出擊（會重新開始這一局）；遊戲中按右下角「回首頁」回來。
@@ -129,12 +166,13 @@ src/
   game.py                  地點、搜索、道具、指認犯人與結局（純程式規則）
   volunteers.py            志願兵團：玩家沒選的預設志願兵轉成 NPC
   images.py                圖像生成（Hugging Face API、背景生圖、快取）
-  web.py                   網頁版伺服器（Python 內建 http.server，/api/* JSON 介面）
+  web.py                   網頁版伺服器（Python 內建 http.server，/api/* JSON 介面；PUBLIC=1 是雲端模式）
   main.py                  終端機版遊戲介面
 web/
   index.html               網頁版畫面（2D 遊戲畫面：地點背景、角色立繪與資料卡、對話與操作分頁）
   img/                     生成好的角色、地點、結局圖
 開始遊戲.command            macOS 點兩下啟動網頁版
+requirements-cloud.txt     雲端版（Render）用的套件清單（不含 PyTorch）
 tests/
   test_engine.py           對話引擎測試
   test_game.py             整局遊戲流程測試

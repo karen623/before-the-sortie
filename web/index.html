@@ -257,6 +257,7 @@
                 box-shadow: 0 0 0 1px rgba(224,166,74,.4), 0 0 28px rgba(224,166,74,.35); animation: start-glow 2.6s ease-in-out infinite alternate; }
   .home-endings { margin-top: 14px; background: transparent; border-color: transparent; color: var(--muted); font-size: 13px; letter-spacing: .2em; }
   .home-endings:hover { color: var(--ink); border-color: var(--line); }
+  .home-endings[hidden] { display: none; }
   @keyframes start-glow { to { box-shadow: 0 0 0 1px rgba(224,166,74,.6), 0 0 44px rgba(224,166,74,.55); } }
   @keyframes fade-in { from { opacity: 0; } }
 
@@ -459,7 +460,7 @@
       <div class="row" id="actions-row"></div>
       <div id="log"></div>
       <form class="say" id="say">
-        <input id="text" placeholder="先選一個人談話（每次對話 30 分鐘、同梯志願兵 10 分鐘，最多 10 句）" autocomplete="off" disabled>
+        <input id="text" maxlength="200" placeholder="先選一個人談話（每次對話 30 分鐘、同梯志願兵 10 分鐘，最多 10 句）" autocomplete="off" disabled>
         <button class="primary" id="send" disabled>說</button>
       </form>
     </section>
@@ -620,13 +621,27 @@ const EMOJI_ICONS = [["🔎", "search"], ["🔍", "search"], ["🎒", "bag"], ["
   ["💉", "syringe"], ["🪖", "helmet"], ["🤝", "users"], ["⚠️", "alert"], ["⚠", "alert"], ["📋", "clipboard"], ["⚖️", "scale"], ["⚖", "scale"]];
 const rich = (s) => EMOJI_ICONS.reduce((h, [e, name]) => h.split(e).join(icon(name)), esc(s));
 
+// 這個瀏覽器的局編號：雲端版靠它分開每個人的遊戲（本機版伺服器不看）。存在 localStorage，重新整理還是同一局
+const SESSION_ID = (() => {
+  let id = "";
+  try { id = localStorage.getItem("sortie-session") || ""; } catch (e) { /* 不能用 localStorage 時每次重新整理就是新的一局 */ }
+  if (!/^[0-9a-f]{32}$/.test(id)) {
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    id = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+    try { localStorage.setItem("sortie-session", id); } catch (e) { /* 同上 */ }
+  }
+  return id;
+})();
+const send = (path, opts = {}) => fetch(path, {...opts, headers: {...(opts.headers || {}), "X-Session": SESSION_ID}});
+
 async function api(path, body, resetLog) {
   const busy = path === "/api/talk";
   if (busy) { $("send").disabled = true; $("send").textContent = "……"; }
   try {
     let data;
     try {
-      const res = await fetch(path, body === undefined ? {} : {
+      const res = await send(path, body === undefined ? {} : {
         method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
       data = await res.json();
     } catch (err) {
@@ -960,6 +975,7 @@ function renderHome() {
   if (s.home_image) $("home").style.backgroundImage = `url("${s.home_image}")`;
   renderHomeScene(s);
   $("home-intro").hidden = homeStage !== "title";
+  $("home-endings").hidden = !s.preview;   // 結局預覽只在本機版顯示
   $("home-story").hidden = homeStage !== "story";
   $("home-factions").hidden = homeStage !== "factions";
   $("home-create").hidden = homeStage !== "create";
@@ -1116,8 +1132,9 @@ function endScene() {
 }
 // ---- 結局預覽（網址 #endings）：資料都由伺服器的 /api/endings 給，這裡只負責播放和顯示 ----
 async function openEndings() {
+  if (state && !state.preview) return;     // 雲端版沒有結局預覽（伺服器說了算）
   // 每次打開都重新向伺服器拿：改完 data/endings.json 不用重開伺服器
-  try { previewList = (await (await fetch("/api/endings")).json()).endings; } catch (e) { previewList = []; }
+  try { previewList = (await (await send("/api/endings")).json()).endings; } catch (e) { previewList = []; }
   $("end-list").innerHTML = previewList.length
     ? previewList.map((p, i) => `<button onclick="playPreview(${i})">【${esc(p.ending.title)}】</button>`).join("")
     : '<p class="stat">讀不到結局資料，請確認伺服器有開，以及 data/endings.json 的格式。</p>';

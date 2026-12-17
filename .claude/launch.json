@@ -4,8 +4,20 @@
     {
       "name": "web-mock",
       "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "PORT=8001 MOCK=1 EMBEDDER=simple .venv/bin/python -m src.web"],
+      "runtimeArgs": [
+        "-c",
+        "PORT=8001 MOCK=1 EMBEDDER=simple .venv/bin/python -m src.web"
+      ],
       "port": 8001
+    },
+    {
+      "name": "web-public-mock",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "PORT=8002 PUBLIC=1 HOST=127.0.0.1 MOCK=1 EMBEDDER=simple .venv/bin/python -m src.web"
+      ],
+      "port": 8002
     }
   ]
 }

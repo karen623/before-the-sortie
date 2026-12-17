@@ -194,7 +194,8 @@ def append_log(state: GameState, row: dict, folder: str = "logs"):
     """每發生一件事就立刻寫進紀錄檔，程式中途閃退或關掉視窗也不會遺失。"""
     if state.log_path is None:
         os.makedirs(folder, exist_ok=True)
-        state.log_path = os.path.join(folder, f"session_{datetime.now():%Y%m%d_%H%M%S}.jsonl")
+        # 檔名加幾個亂數字元：雲端版可能有兩個人在同一秒開局，不能寫進同一個檔
+        state.log_path = os.path.join(folder, f"session_{datetime.now():%Y%m%d_%H%M%S}_{os.urandom(3).hex()}.jsonl")
     with open(state.log_path, "a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
