@@ -29,7 +29,10 @@ def bullets(items) -> str:
 
 def build_system_prompt(world: dict, card: dict, player: dict, affinity: int, secret_unlocked: bool,
                         clock: str = "21:00", memories: list | None = None, flags=(),
-                        player_clues: dict | None = None, location_name: str | None = None) -> str:
+                        player_clues: dict | None = None, location_name: str | None = None,
+                        reachable: list[str] | None = None) -> str:
+    """reachable：玩家現在找得到、可以談話的角色全名。名單上其他人（例如萊納、米卡莎）在世界觀裡存在，
+    但遊戲裡找不到，標註後角色就不會叫玩家去問他們。None 代表不標註（測試用）。"""
     clues = available_clues(card, affinity, flags)
     locked = len(card.get("clues", [])) - len(clues)   # 還沒解鎖的線索數（只給「有事沒說」的感覺，不給內容）
     here = location_name or "原地"
@@ -44,7 +47,9 @@ def build_system_prompt(world: dict, card: dict, player: dict, affinity: int, se
         parts.append("【語氣範例】（只參考語氣，不要照抄）\n" + bullets(card["sample_lines"]))
     parts += [
         "【營地裡的人】（只有這些人；對方可能只說名字、姓氏或稱號，都算同一個人）\n"
-        + bullets(f"{n}：{d}" for n, d in world.get("people", {}).items()),
+        + bullets(f"{n}：{d}" + ("" if reachable is None or any(n in r for r in reachable)
+                                 else "（今晚在對方找不到的地方，不要建議對方去找這個人或問這個人）")
+                  for n, d in world.get("people", {}).items()),
         f"【你知道的事】（關於案件，你知道的只有這些）\n{bullets(card['knows'])}",
         *[f"【{sec['title']}】" + (f"（{sec['note']}）" if sec.get("note") else "") + "\n" + bullets(sec["items"])
           for sec in card.get("sections", [])],
@@ -82,7 +87,7 @@ def build_system_prompt(world: dict, card: dict, player: dict, affinity: int, se
         + bullets(world["forbidden"] + [
             "只用繁體中文回答，每次 1 到 4 句，像在對話。",
             "你也希望在飛艇出發前找回脊髓液，所以會認真回想、陪對方一起推理，不會敷衍；但不知道的事就說不知道，不要猜測。",
-            "可以根據【你知道的事】建議對方去哪個地點看看、或去問名單上的誰；不要說出你沒列出的行蹤或目擊內容。",
+            "可以根據【你知道的事】建議對方去哪個地點看看、或去問名單上沒有標註「找不到」的人；建議地點時只說地點，不要說那裡有什麼（例如腳印、痕跡）；不要說出你沒列出的行蹤或目擊內容。",
             "不要編造誰參加了作戰會議、誰中途或先離開、誰在什麼時間去了哪裡；也不要提到【營地裡的人】名單以外的人，他們都不在這裡。",
             "對方的話可能有錯字或說得不清楚，請用最合理的意思理解（例如「使就沒來」多半是「誰沒來」）；真的看不懂再反問。",
             "關於案件的線索只能來自【你知道的事】和【你可以透露的線索】。被問到沒列出的細節（例如腳印、指紋、簽到紀錄、目擊者），就說你沒注意到或不清楚，請對方自己去查；絕對不要自己編出新的線索或物證。",

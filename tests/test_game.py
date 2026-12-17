@@ -464,6 +464,36 @@ def test_public_mode_gives_each_browser_its_own_game():
     assert pkgs and not {"sentence-transformers", "torch"} & set(pkgs), "雲端套件不能裝 PyTorch（512MB 跑不動）"
 
 
+def test_prompt_marks_people_player_cannot_find():
+    """名單上沒有角色卡的人（萊納、米卡莎、柯尼）要標註找不到，角色才不會叫玩家去問他們；
+    找得到的人不標註；葛比和法爾克要等被找到之後才算找得到。"""
+    from src.engine import reachable_names
+    from src.prompts import build_system_prompt
+    from src.volunteers import classmates
+    from src.player import load_recruits, player_from_recruit
+    recruits = load_recruits()
+    player = player_from_recruit(recruits[0]["id"], None, recruits)
+    state = new_game(load_json("data/world.json"), player, volunteers=classmates(player, recruits))
+    state.log_path = os.devnull
+    mark = "對方找不到的地方"
+
+    def line(prompt, name):
+        return next(l for l in prompt.splitlines() if l.lstrip("- ・•").startswith(name))
+
+    def prompt():
+        return build_system_prompt(state.world, state.npcs["hange"].card, state.player, 50, False,
+                                   flags=state.flags, reachable=reachable_names(state))
+    p = prompt()
+    for name in ("萊納·布朗", "米卡莎·阿卡曼", "柯尼·斯普林格", "葛比·布朗", "法爾克·格萊斯"):
+        assert mark in line(p, name), name
+    for name in ("皮克·芬格", "提奧·馬加特", "歐良果彭", "阿爾敏·亞魯雷特"):
+        assert mark not in line(p, name), name
+    vol = next(n for n in state.npcs.values() if n.card.get("volunteer"))
+    assert mark not in line(p, vol.card["full_name"]), "同梯志願兵找得到"
+    state.flags.add(state.npcs["gabi_falco"].card["requires_flag"])
+    assert mark not in line(prompt(), "葛比·布朗"), "找到孩子之後就可以叫玩家去問他們"
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

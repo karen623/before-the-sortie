@@ -117,6 +117,12 @@ def apply_affinity(state: GameState, npc: NPCState, change: int) -> int:
     return change
 
 
+def reachable_names(state: GameState) -> list[str]:
+    """玩家現在找得到的角色全名（有角色卡、而且出現條件已滿足，例如葛比和法爾克要先被找到）。"""
+    return [n.card.get("full_name", n.card["name"]) for n in state.npcs.values()
+            if not n.card.get("requires_flag") or n.card["requires_flag"] in state.flags]
+
+
 def talk(state: GameState, llm, npc_id: str, text: str, tone: str | None = None) -> dict:
     """處理玩家對某個角色說的一句話，回傳這一輪的結果。"""
     npc = state.npcs[npc_id]
@@ -129,7 +135,8 @@ def talk(state: GameState, llm, npc_id: str, text: str, tone: str | None = None)
     recalled = npc.memory.search(text, k=MEMORY_TOP_K) if npc.memory else []
     system = build_system_prompt(state.world, card, state.player, npc.affinity, unlocked,
                                  clock=state.clock(), memories=[m for m, _ in recalled],
-                                 flags=state.flags, player_clues=state.clues, location_name=location)
+                                 flags=state.flags, player_clues=state.clues, location_name=location,
+                                 reachable=reachable_names(state))
     user_msg = f"〔語氣：{tone}〕{text}"
     messages = [{"role": "system", "content": system}] + npc.history[-MAX_HISTORY:] + [
         {"role": "user", "content": user_msg}]
