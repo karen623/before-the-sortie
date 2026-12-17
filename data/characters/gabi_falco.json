@@ -3,6 +3,7 @@
   "name": "葛比和法爾克",
   "full_name": "葛比·布朗與法爾克·格萊斯",
   "faction": "馬萊戰士候補生",
+  "rank": "戰士候補生",
   "identity": "馬萊的兩名戰士候補生，還是孩子；今晚偷溜出營地，躲在森林邊緣",
   "location": "forest",
   "requires_flag": "found_kids",

@@ -125,6 +125,8 @@
   .qreward { font-size: 14px; color: var(--clue); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 4px 0 0; background: var(--glass-2); }
   @media (max-width: 900px) { .qlog { grid-template-columns: 1fr; } .qdetail { border-left: none; padding-left: 0; border-top: 1px solid var(--line); padding-top: 10px; } }
   .ev.error { color: var(--danger); }
+  .ev.deadline { color: var(--lamp); font-weight: 600; border-left: 3px solid var(--lamp); padding-left: 8px; }
+  #actions.warn { color: var(--danger); }
   form.say { display: flex; gap: 8px; }
   form.say input { flex: 1; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
   #locations { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
@@ -153,9 +155,6 @@
                 border-bottom: 2px solid var(--sky); }
   .plate-head b { font: 600 20px var(--serif); letter-spacing: .1em; }
   .plate-head .sub { color: var(--muted); font-size: 13px; }
-  .plate-head .badge { margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; transform: rotate(45deg);
-                       border: 2px solid var(--lamp); background: var(--lamp-dim); font-size: 13px; }
-  .plate-head .badge span { transform: rotate(-45deg); }
   #plate dl { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 4px 12px; margin: 0; padding: 10px 14px; font-size: 14px; }
   #plate dt { color: var(--sky); }
   #plate dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -182,8 +181,7 @@
   .confirm { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(5,8,14,.7); }
   .confirm[hidden] { display: none; }
   .confirm > div { width: min(420px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px 22px 18px; }
-  .confirm h3 { font: 600 20px var(--serif); color: var(--ink); margin: 0 0 8px; letter-spacing: .08em; }
-  .confirm p { color: var(--muted); margin: 0 0 18px; font-size: 14px; line-height: 1.6; }
+  .confirm h3 { font: 600 20px var(--serif); color: var(--ink); margin: 0 0 18px; letter-spacing: .08em; }
   .ending { position: fixed; inset: 0; background: rgba(5,8,14,.85); display: none; place-items: center; z-index: 10; }
   .ending.show { display: grid; }
   .ending > div { max-width: 520px; background: var(--panel); border: 1px solid var(--lamp-dim); border-radius: 14px; padding: 28px; }
@@ -384,6 +382,35 @@
   .recruit-info p em { font-style: normal; color: var(--lamp); margin-right: 6px; }
   .recruit-info[hidden] { display: none; }
   #home-error { color: var(--danger); min-height: 1em; margin: 0; font-size: 14px; }
+  /* 選角前：派系介紹 */
+  .faction-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 900px) { .faction-grid { grid-template-columns: 1fr 1fr; } }
+  .faction { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--sky);
+             border-radius: 6px; background: var(--glass-2); }
+  .faction.mine { border-left-color: var(--lamp); }
+  .faction h4 { margin: 0; display: flex; align-items: baseline; gap: 8px; font: 600 17px var(--serif); letter-spacing: .06em; }
+  .faction h4 small { font: 12px var(--sans); color: var(--sky); letter-spacing: 0; }
+  .faction.mine h4 small { color: var(--lamp); }
+  .faction p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .members { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: auto; padding-top: 4px; }
+  .members span { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink); }
+  .members img, .members i { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); background: var(--panel);
+                             display: inline-grid; place-items: center; font: normal 600 13px var(--serif); color: var(--muted); }
+  /* 遊戲畫面：互動式導覽（其他地方變暗，框出要介紹的按鈕） */
+  #tour { position: fixed; inset: 0; z-index: 35; }
+  #tour[hidden] { display: none; }
+  .tour-hole { position: absolute; border-radius: 6px; outline: 2px solid var(--lamp); outline-offset: 2px;
+               box-shadow: 0 0 0 200vmax rgba(5, 8, 14, .74); transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease; pointer-events: none; }
+  .tour-tip { position: absolute; width: min(330px, calc(100vw - 24px)); background: var(--panel); border: 1px solid var(--lamp); border-radius: 8px;
+              padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; transition: left .25s ease, top .25s ease; }
+  .tour-tip::before { content: ""; position: absolute; top: -7px; left: var(--ax, 30px); width: 12px; height: 12px; margin-left: -6px;
+                      background: var(--panel); border-left: 1px solid var(--lamp); border-top: 1px solid var(--lamp); transform: rotate(45deg); }
+  .tour-tip small { color: var(--muted); font-size: 12px; }
+  .tour-tip b { font: 600 17px var(--serif); color: var(--lamp); letter-spacing: .06em; }
+  .tour-tip p { margin: 0; color: var(--ink); font-size: 14px; line-height: 1.7; }
+  .tour-tip button { align-self: flex-end; min-width: 110px; margin-top: 4px; }
+  @media (prefers-reduced-motion: reduce) { .tour-hole, .tour-tip { transition: none; } }
+  .deadline-box p { color: var(--ink); font-size: 15px; line-height: 1.7; margin: 0 0 18px; }
   .home-actions { display: flex; gap: 10px; }
   .home-actions button { flex: 1; padding: 11px; font-size: 16px; }
   @media (max-width: 900px) { .home-wrap { padding: 32px 16px; } }
@@ -437,7 +464,7 @@
       </form>
     </section>
     <section class="pane" id="pane-move">
-      <h3>營地（移動不花時間）</h3>
+      <h3>營地</h3>
       <div id="locations"></div>
     </section>
     <section class="pane" id="pane-clues">
@@ -464,7 +491,7 @@
   </div>
 
   <div id="plate">
-    <div class="plate-head slant"><b id="plate-name"></b><span class="sub" id="plate-sub"></span><span class="badge"><span id="plate-badge"></span></span></div>
+    <div class="plate-head slant"><b id="plate-name"></b><span class="sub" id="plate-sub"></span></div>
     <dl id="plate-stats"></dl>
     <div id="plate-act"></div>
   </div>
@@ -477,6 +504,7 @@
     <span class="stat" id="img-status"></span>
     <span class="spacer"></span>
     <button class="music-toggle" title="背景音樂">音樂</button>
+    <button id="guide-open">操作指南</button>
     <button id="home-open">回首頁</button>
     <button id="restart">重新開始</button>
   </footer>
@@ -502,6 +530,15 @@
       <button class="primary" id="story-next">下一頁</button>
     </div>
   </section>
+  <div class="home-wrap" id="home-factions" hidden>
+    <div class="home-card wide">
+      <div class="plate-head slant"><b>營地裡的人</b><span class="sub">今晚的營地裡有這些陣營，你要和他們談話、找出犯人</span></div>
+      <div class="home-body">
+        <div class="faction-grid" id="faction-list"></div>
+        <div class="home-actions"><button type="button" id="factions-back">回前情提要</button><button class="primary" type="button" id="factions-next">選擇你的志願兵</button></div>
+      </div>
+    </div>
+  </div>
   <div class="home-wrap" id="home-create" hidden>
     <div class="home-card" id="home-card">
       <div class="plate-head slant"><b id="home-head">建立你的志願兵</b></div>
@@ -536,8 +573,18 @@
 </section>
 <div class="confirm" id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="confirm-title">
   <div><h3 id="confirm-title">要離開遊戲、回到首頁嗎？</h3>
-    <p>目前的進度會保留，之後在選角畫面按「繼續上一局」就能繼續。</p>
     <div class="home-actions"><button class="primary" id="confirm-yes">回首頁</button><button id="confirm-no">繼續遊戲</button></div></div>
+</div>
+<div id="tour" hidden>
+  <div class="tour-hole" id="tour-hole"></div>
+  <div class="tour-tip" id="tour-tip" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-text">
+    <small id="tour-step"></small><b id="tour-title"></b><p id="tour-text"></p><button class="primary" id="tour-next">下一步</button>
+  </div>
+</div>
+<div class="confirm" id="deadline" hidden role="alertdialog" aria-modal="true" aria-labelledby="deadline-title">
+  <div class="deadline-box"><h3 id="deadline-title">時間快到了</h3>
+    <p id="deadline-text"></p>
+    <div class="home-actions"><button class="primary" id="deadline-go">去指認</button><button id="deadline-ok">知道了</button></div></div>
 </div>
 <div class="ending" id="ending"><div><img id="end-img" alt="" hidden><h3 id="end-title"></h3><p id="end-text"></p>
   <p class="stat" id="end-clues"></p><button class="primary" id="end-again">回到首頁</button>
@@ -553,7 +600,7 @@ let state = null;
 let tab = "talk";       // 目前的分頁（只是畫面狀態，不影響遊戲規則）
 let chosen = null;      // 玩家在右上角點選、正在看的角色
 let entered = false;    // 是否已經從首頁進入遊戲（畫面狀態）
-let homeStage = "title"; // 首頁現在在哪一段：title 標題畫面 → story 前情提要 → create 建立角色（畫面狀態）
+let homeStage = "title"; // 首頁現在在哪一段：title 標題畫面 → story 前情提要 → factions 派系介紹 → create 建立角色（畫面狀態）
 let slideAt = 0;         // 前情提要目前在第幾頁
 let endingPlayed = null, endingPlaying = false;   // 結局小劇場播過哪一個結局、是否正在播
 let previewEnd = null, previewList = null;           // 結局預覽：正在看哪一個、五個結局的資料（只是畫面狀態）
@@ -596,6 +643,9 @@ async function api(path, body, resetLog) {
     const wasTalking = state && state.talking;
     state = data;
     if (!data.player) { entered = false; renderHome(); return; }   // 還沒有角色：停在首頁
+    if (path === "/api/player/create") startTour();   // 新的一局：先跑完操作導覽
+    const warn = (data.events || []).find((e) => e.kind === "deadline");   // 伺服器提醒：只剩最後一件事的時間
+    if (warn) openDeadline(warn.text);
     if ((data.talking && !wasTalking) || path === "/api/move" || path === "/api/search") tab = "talk";   // 看得到這次發生的事
     render();
   } finally {
@@ -755,12 +805,10 @@ function hearts(aff) {
 
 function renderPlate() {
   const s = state, id = focusId();
-  const here = s.locations.find((l) => l.id === s.location).name;
   let stats = "", act = "";
   if (id === "player") {
     $("plate-name").textContent = s.player.name;
     $("plate-sub").textContent = "你";
-    $("plate-badge").textContent = "兵";
     stats = `<dt>出身</dt><dd>${esc(s.player.origin)}</dd><dt>兵種</dt><dd>${esc(s.player.class)}</dd>
              <dt>個性</dt><dd>${esc(s.player.personality)}</dd><dt>線索</dt><dd>${s.clues.length} 條</dd>
              <dt>道具</dt><dd class="wide">${esc(s.items.join("、") || "無")}</dd>`;
@@ -768,10 +816,9 @@ function renderPlate() {
     const p = s.people.find((x) => x.id === id) || { id, name: nameOf(id), affinity: 0 };
     $("plate-name").textContent = p.name;
     $("plate-sub").textContent = p.full_name && p.full_name !== p.name ? p.full_name : "";
-    $("plate-badge").textContent = p.volunteer ? "友" : "兵";
     const talking = s.talking && s.talking.id === id;
-    stats = `<dt>好感度</dt><dd>${p.affinity}</dd><dt>所在</dt><dd>${esc(here)}</dd>
-             <dt>身分</dt><dd>${esc(p.faction || "—")}</dd><dt>狀態</dt><dd>${talking ? `談話中・剩 ${s.talking.turns_left} 句` : "可以談話"}</dd>
+    stats = `<dt>好感度</dt><dd>${p.affinity}</dd><dt>身分</dt><dd>${esc(p.rank || "—")}</dd>
+             <dt>派系</dt><dd class="wide">${esc(p.faction || "—")}</dd>
              <dt>信賴</dt><dd class="wide">${hearts(p.affinity)}<div class="bar"><span style="width:${Math.max(0, Math.min(100, p.affinity))}%"></span></div></dd>`;
     if (talking) act = `<button onclick="api('/api/talk/end', {})">結束對話</button>`;
     else if (!s.talking && !s.ending && !s.fate_options) act = `<button class="primary" onclick="api('/api/talk/start', {npc: '${p.id}'})">和${esc(p.name)}談話（${+p.talk_minutes || 30} 分鐘）</button>`;
@@ -795,9 +842,11 @@ function render() {
   measureMusic();
   $("clock").textContent = s.clock;
   $("actions").textContent = s.time_left;
+  $("actions").classList.toggle("warn", !!s.last_chance);   // 伺服器判定只剩最後一件事的時間
   $("items").innerHTML = s.items.length ? icon("bag") + " " + esc(s.items.join("、")) : "";
   $("fluid").innerHTML = s.fluid_found ? icon("check") + " 已找回脊髓液" : "";
-  $("img-status").innerHTML = s.images.pending ? `${icon("image")} 生圖中，還有 ${s.images.pending} 張` : (s.images.message ? icon("image") + " " + esc(s.images.message) : "");
+  // 只在背景生圖時顯示進度；沒有 HF_TOKEN 時不顯示任何說明
+  $("img-status").innerHTML = s.images.pending ? `${icon("image")} 生圖中，還有 ${s.images.pending} 張` : "";
   s.people.forEach((p) => { avatars[p.id] = p.avatar; loadPortrait(p.figure || p.avatar); loadPortrait(p.avatar); });
   loadPortrait(s.player_figure || s.player_avatar);
   if (s.player_avatar) loadPortrait(s.player_avatar);
@@ -912,7 +961,9 @@ function renderHome() {
   renderHomeScene(s);
   $("home-intro").hidden = homeStage !== "title";
   $("home-story").hidden = homeStage !== "story";
+  $("home-factions").hidden = homeStage !== "factions";
   $("home-create").hidden = homeStage !== "create";
+  if (homeStage === "factions") renderFactions(s);
   const o = s.options;
   if (o && !$("opt-personality").children.length) {
     $("opt-personality").innerHTML = o.personalities.map((x, i) =>
@@ -936,7 +987,6 @@ function renderHome() {
   $("home-pick").hidden = pickStep !== "grid";
   $("home-form").hidden = pickStep !== "form";
   $("home-resume").hidden = !p;
-  $("home-go").textContent = p ? "出擊（重新開始這一局）" : "出擊";
   $("home-card").classList.toggle("wide", pickStep === "grid");
   $("home-head").textContent = pickStep === "grid" ? "選擇你的志願兵" : "確認你的志願兵";
 }
@@ -1121,7 +1171,7 @@ addEventListener("keydown", (e) => {
 // ---- 前情提要：簡報式換頁 ----
 function startStory() {
   const slides = state.prologue || [];
-  if (!slides.length) { homeStage = "create"; renderHome(); return; }
+  if (!slides.length) { endStory(); return; }
   homeStage = "story";
   slideAt = 0;
   $("story-bgs").innerHTML = slides.map((x) => `<div ${x.image ? `style="background-image:url('${esc(x.image)}')"` : ""}></div>`).join("");
@@ -1139,10 +1189,10 @@ function showSlide(i) {
   const mark = (box) => [...$(box).children].forEach((el, k) => { el.classList.toggle("on", k === slideAt); el.classList.toggle("past", k < slideAt); });
   mark("story-bgs"); mark("story-slides"); mark("story-dots");
   $("story-prev").disabled = slideAt === 0;
-  $("story-next").textContent = slideAt < n - 1 ? "下一頁" : (state.player ? "繼續" : "建立角色");
+  $("story-next").textContent = slideAt < n - 1 ? "下一頁" : "繼續";
 }
 function nextSlide() { if (slideAt < (state.prologue || []).length - 1) showSlide(slideAt + 1); else endStory(); }
-function endStory() { homeStage = "create"; renderHome(); }
+function endStory() { homeStage = (state.factions || []).length ? "factions" : "create"; renderHome(); if (homeStage === "factions") $("factions-next").focus(); }
 $("home-start").addEventListener("click", (e) => { e.currentTarget.blur(); startScene(); });
 $("story-next").addEventListener("click", nextSlide);
 $("story-prev").addEventListener("click", () => showSlide(slideAt - 1));
@@ -1171,6 +1221,68 @@ function pickRecruit(id, fill) {
   const x = [...f.querySelectorAll('input[name="personality"]')].find((y) => y.value === r.personality);   // 預設用他本來的性格
   if (x) x.checked = true;
 }
+
+// ---- 派系介紹（選角前）：資料來自伺服器（data/world.json 的 factions），只是說明，不影響遊戲 ----
+function renderFactions(s) {
+  $("faction-list").innerHTML = (s.factions || []).map((f) => {
+    const mine = f.members.some((m) => m.id.startsWith("recruit-"));
+    const people = f.members.map((m) => `<span>${m.avatar ? `<img src="${esc(m.avatar)}" alt="">` : `<i>${esc(m.name.slice(0, 1))}</i>`}${esc(m.name)}</span>`).join("");
+    return `<section class="faction${mine ? " mine" : ""}"><h4>${esc(f.name)}${f.tag ? `<small>${esc(f.tag)}</small>` : ""}</h4>
+      <p>${esc(f.text)}</p>${people ? `<div class="members">${people}</div>` : ""}</section>`;
+  }).join("");
+}
+$("factions-next").addEventListener("click", () => { homeStage = "create"; renderHome(); });
+$("factions-back").addEventListener("click", startStory);
+
+// ---- 操作指南：互動式導覽。依序框出左邊的分頁按鈕，其他地方變暗；新的一局一定要看完才能開始，右下角按鈕可以再看 ----
+let tourAt = -1;   // 導覽進行到第幾步（-1 是沒有在導覽；只是畫面狀態）
+function startTour() {
+  if (!(state.guide || []).length) return;
+  tourAt = 0;
+  $("tour").hidden = false;
+  showTour();
+}
+function showTour() {
+  const steps = state.guide, g = steps[tourAt], btn = document.querySelector(`#tabs button[data-tab="${g.target}"]`);
+  if (!btn) { nextTour(); return; }
+  tab = g.target; renderTabs();             // 順便打開那個分頁，看得到裡面長什麼樣子
+  const r = btn.getBoundingClientRect(), hole = $("tour-hole"), tip = $("tour-tip");
+  Object.assign(hole.style, {left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px"});
+  $("tour-step").textContent = `操作指南 ${tourAt + 1} / ${steps.length}`;
+  $("tour-title").textContent = g.title;
+  $("tour-text").textContent = g.text;
+  $("tour-next").textContent = tourAt < steps.length - 1 ? "下一步" : "開始調查";
+  // 說明框放在按鈕下方，左右不超出畫面；小箭頭指著按鈕中間
+  const w = tip.offsetWidth, mid = r.left + r.width / 2, left = Math.max(12, Math.min(innerWidth - w - 12, mid - 40));
+  Object.assign(tip.style, {left: left + "px", top: r.bottom + 14 + "px"});
+  tip.style.setProperty("--ax", Math.max(14, Math.min(w - 14, mid - left)) + "px");
+  $("tour-next").focus();
+}
+function nextTour() {
+  if (tourAt < 0) return;
+  if (tourAt < state.guide.length - 1) { tourAt++; showTour(); return; }
+  tourAt = -1;
+  $("tour").hidden = true;
+  tab = "talk"; renderTabs();
+}
+$("tour-next").addEventListener("click", nextTour);
+$("guide-open").addEventListener("click", startTour);
+addEventListener("resize", () => { if (tourAt >= 0) showTour(); });
+// 導覽中不能做別的事：鍵盤只能按 Enter、空白鍵或 → 到下一步（在其他快捷鍵之前攔下來）
+addEventListener("keydown", (e) => {
+  if (tourAt < 0) return;
+  e.stopImmediatePropagation();
+  if (e.key === "Tab") { e.preventDefault(); $("tour-next").focus(); return; }
+  if (["Enter", " ", "ArrowRight"].includes(e.key)) { e.preventDefault(); nextTour(); }
+}, true);
+
+// ---- 時間快到的提醒：伺服器送來 deadline 事件時跳出，可以直接切到「指認」分頁 ----
+function openDeadline(text) { $("deadline-text").textContent = text; $("deadline").hidden = false; $("deadline-go").focus(); }
+function closeDeadline() { $("deadline").hidden = true; }
+$("deadline-ok").addEventListener("click", closeDeadline);
+$("deadline-go").addEventListener("click", () => { closeDeadline(); tab = "accuse"; renderTabs(); });
+$("deadline").addEventListener("click", (e) => { if (e.target === $("deadline")) closeDeadline(); });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("deadline").hidden) closeDeadline(); });
 
 $("home-resume").addEventListener("click", () => { entered = true; render(); });
 $("home-back").addEventListener("click", () => { pickStep = "grid"; $("home-error").textContent = ""; renderHome(); });
@@ -1254,7 +1366,7 @@ function renderLog() {
 // 鍵盤：1–6 切換分頁、←→ 切換角色、E 和正在看的角色談話
 const typing = () => ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
 addEventListener("keydown", (e) => {
-  if (!state || !$("home").hidden || !$("confirm").hidden || typing() || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!state || !$("home").hidden || !$("confirm").hidden || tourAt >= 0 || !$("deadline").hidden || typing() || e.metaKey || e.ctrlKey || e.altKey) return;
   const tabs = ["talk", "move", "clues", "quests", "vol", "accuse"];
   if (e.key >= "1" && e.key <= "6") { tab = tabs[+e.key - 1]; renderTabs(); return; }
   if (state.talking || state.ending || state.fate_options) return;

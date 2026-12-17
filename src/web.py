@@ -13,10 +13,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .engine import TALK_TURNS, load_json, talk
-from .game import (accuse, accuse_block, add_volunteers, decide_fate, ending_scene_lines, fate_options, give_items, new_game,
-                   fate_scene_lines, preview_endings,
-                   hidden_quest_count, main_quest, npcs_at, quest_list,
-                   search, suspect_ids, time_up)
+from .game import (accuse, accuse_block, add_volunteers, deadline_warning, decide_fate, ending_scene_lines, faction_intro,
+                   fate_options, fate_scene_lines, give_items, guide_steps, hidden_quest_count, main_quest, new_game, npcs_at,
+                   preview_endings, quest_list, search, suspect_ids, time_up)
 from .images import (PERSONAL_DIR, STATIC_DIR, ImageWorker, client_from_env, find, load_art,
                      person_name, static_jobs)
 from .llm import LLMClient, load_config
@@ -202,6 +201,18 @@ class Session:
                            "image": url if url and not url.endswith(".mp4") else None})
         return slides
 
+    def factions(self) -> list:
+        """建立角色前的派系介紹，成員附上頭像（角色的臉；志願兵用預設志願兵的臉）。"""
+        out = faction_intro(load_json("data/world.json"), RECRUITS)
+        for f in out:
+            for m in f["members"]:
+                m["avatar"] = _url(find(CHARS, m["id"] + "-face") or find(CHARS, m["id"]), "/img/characters/")
+        return out
+
+    def guide(self) -> list:
+        """遊戲畫面的操作指南，規則數值由程式填入。"""
+        return guide_steps(load_json("data/world.json"), load_json("data/endings.json"))
+
     def home_scene(self) -> dict:
         """首頁動態背景：沒有巨人的底圖＋巨人圖層（位置換算成原圖的百分比）。只有用 home 背景、而且圖檔都在時才有。
         有底圖時巨人沿 walk 路線走動；沒有底圖時只能原地搖晃（不然會露出原圖上的巨人）。"""
@@ -273,11 +284,13 @@ class Session:
         s = self.state
         if s is None:                # 首頁：只回傳建立角色需要的選項
             return {"player": None, "options": self.options(), "home_image": self.home_image(), "home_scene": self.home_scene(), "prologue": self.prologue(), "opening": self.opening_scene(),
+                    "factions": self.factions(), "guide": self.guide(),
                     "images": self.images.status(), "events": events or []}
         return {
             "player": s.player,
             "options": self.options(),
             "home_image": self.home_image(), "home_scene": self.home_scene(), "prologue": self.prologue(), "opening": self.opening_scene(),
+            "factions": self.factions(), "guide": self.guide(),
             "player_avatar": self.player_avatar(),
             # 玩家的立繪：預設志願兵的圖；自訂角色可放 web/img/characters/player.png
             "player_figure": self.figure(self.player_look()),
@@ -297,7 +310,8 @@ class Session:
                         "zoom": self.zoom(self.art_id(n)), "shift": self.shift(self.art_id(n)),
                         "center": self.center(self.art_id(n)),
                         "talk_minutes": s.talk_minutes(n),
-                        # 資料卡的「身分」：角色卡的公開陣營（同梯志願兵是「志願兵」）
+                        # 資料卡的「身分」和「派系」：角色卡的公開職稱與陣營（同梯志願兵是兵科和「志願兵」）
+                        "rank": s.npcs[n].card.get("rank", ""),
                         "faction": s.npcs[n].card.get("faction", ""),
                         "volunteer": bool(s.npcs[n].card.get("volunteer"))}
                        for n in npcs_at(s, self.location)],
@@ -311,7 +325,8 @@ class Session:
             "quests_hidden": hidden_quest_count(s),
             "fluid_found": "fluid_found" in s.flags,
             "suspects": [{"id": n, "name": s.npcs[n].card["name"]} for n in suspect_ids(s)],
-            "accuse_block": accuse_block(s),         # 不能指認的原因（可以指認時是 None）
+            "accuse_block": accuse_block(s),
+            "last_chance": s.last_chance and "fluid_found" not in s.flags,   # 剩下的時間只夠最後一件事（剩餘時間變成警示色）         # 不能指認的原因（可以指認時是 None）
             "fate_options": [{"id": k, "label": v} for k, v in fate_options(s)] if self.awaiting_fate else None,
             "fate_scene": self.vn_scene(fate_scene_lines(s)) if self.awaiting_fate and fate_scene_lines(s) else None,
             "ending": s.ending and dict(s.ending, image=self.scene_image("endings", s.ending["key"])),
@@ -332,9 +347,14 @@ class Session:
     def _after_action(self, events: list):
         """每次花掉行動後檢查時間是否用完。"""
         s = self.state
-        if s.ending or self.awaiting_fate or not s.time_over:
+        if s.ending or self.awaiting_fate:
             return
         if self.talking and self.turns_left > 0:
+            return
+        if not s.time_over:
+            warn = deadline_warning(s)     # 只剩最後一件事的時間：提醒去指認（畫面會跳出提醒視窗）
+            if warn:
+                events.append({"kind": "deadline", "text": warn})
             return
         events.append({"kind": "system", "text": "⏰ 05:00，飛艇的引擎聲響起……"})
         if time_up(s) is None:
@@ -524,7 +544,8 @@ def main():
     SESSION = Session()
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     print(f"✅ 遊戲已啟動：打開瀏覽器到 http://localhost:{PORT}　（按 Ctrl+C 結束）")
-    print(f"🖼️ 圖片：{SESSION.images.message or '會在背景自動生成還沒有的圖'}")
+    if not SESSION.images.message:          # 有 HF_TOKEN 才提；沒有就照用現有的圖，不另外說明
+        print("🖼️ 圖片：會在背景自動生成還沒有的圖")
     if os.getenv("OPEN_BROWSER") == "1":   # 由「開始遊戲.command」啟動時，自動打開畫面
         threading.Timer(0.5, webbrowser.open, args=[f"http://localhost:{PORT}"]).start()
     try:

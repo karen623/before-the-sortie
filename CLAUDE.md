@@ -73,4 +73,4 @@ python -m src.images          # 生成所有還沒有的圖（需要 HF_TOKEN）
 
 - `.env`（API 金鑰）、`logs/`、`saves/` 絕對不能 commit。不要把金鑰寫進任何其他檔案或輸出。
 - commit 訊息用繁體中文，一句話說明這次改了什麼。
-- 本作品為非商業二創，不放官方圖片、音樂或原作台詞。
+- 本作品為非商業二創。畫面上的角色立繪、地點背景和結局圖都是 AI 生成的二創圖（用 Google Flow 等工具，或 `src/images.py` 透過 Hugging Face API 生成），不使用官方素材；也不放官方音樂或原作台詞。

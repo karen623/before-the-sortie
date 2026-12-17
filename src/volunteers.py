@@ -72,6 +72,7 @@ def build_cards(recruits: list[dict], player: dict, locations: dict, config: dic
             "name": v["name"],
             "full_name": full,
             "faction": "志願兵",
+            "rank": f"{v['class']}兵",
             "identity": (f"調查兵團志願兵（{v['pronoun']}），出身{v['origin']}，兵科{v['class']}。"
                          f"和{player['name']}同一梯加入調查兵團。加入兵團的理由：{v['reason']}。"
                          + (f"經歷：{sanitize(r.get('background', ''), 120)}" if r.get("background") else "")),

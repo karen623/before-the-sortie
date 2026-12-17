@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .engine import ACTION_MINUTES, TALK_TURNS, GameState, load_json, save_log, talk
-from .game import (accuse, accuse_block, decide_fate, fate_options, fate_scene_lines, give_items, new_game, main_quest, npcs_at, quest_list,
+from .game import (accuse, deadline_warning, faction_intro, accuse_block, decide_fate, fate_options, fate_scene_lines, give_items, new_game, main_quest, npcs_at, quest_list,
                    search, suspect_ids, time_up)
 from .llm import LLMClient, load_config
 from .memory import load_embedder
@@ -172,6 +172,15 @@ def main():
             print(line)
     if not world.get("prologue"):
         print(world["setting"])
+    factions = faction_intro(world, load_recruits())
+    if factions:                                       # 和網頁版一樣，選角前先介紹營地裡的派系
+        print("\n=== 營地裡的人 ===")
+        for f in factions:
+            names = "、".join(m["name"] for m in f["members"])
+            print(f"\n【{f['name']}】{'（' + f['tag'] + '）' if f['tag'] else ''}")
+            print(f["text"])
+            if names:
+                print(f"成員：{names}")
     print()
     player = pick_player()
 
@@ -194,6 +203,9 @@ def main():
                 if time_up(state) is None:
                     fate_flow(state)
                 break
+            warn = deadline_warning(state)       # 只剩最後一件事的時間：提醒去指認
+            if warn:
+                print("\n" + warn)
             show_status(state)
             options = [f"前往{state.locations[l]['name']}" for l in loc_ids] + ["查看線索與好感度", "⚖️ 指認犯人", "結束遊戲"]
             idx = ask("你要去哪裡", options)

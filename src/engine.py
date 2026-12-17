@@ -82,6 +82,11 @@ class GameState:
         shortest = min([self.talk_minutes(n) for n in self.npcs] or [TALK_MINUTES])
         return self.minutes_left < shortest
 
+    @property
+    def last_chance(self) -> bool:
+        """時間只夠再做一件 30 分鐘的事（再談話或搜索就來不及指認了），但還沒用完。"""
+        return not self.time_over and self.minutes_left < 2 * ACTION_MINUTES
+
     def time_left(self) -> str:
         m = max(0, self.minutes_left)
         return f"{m // 60}:{m % 60:02d}"

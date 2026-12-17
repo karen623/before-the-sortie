@@ -115,6 +115,9 @@ def test_every_character_has_public_faction():
         faction = npc.card.get("faction", "")
         assert faction and len(faction) <= 10, npc.card["id"]
         assert not any(w in faction for w in ("犯人", "偷", "脊髓液")), npc.card["id"]
+        rank = npc.card.get("rank", "")   # 資料卡的「身分」：公開職稱
+        assert rank and len(rank) <= 6, npc.card["id"]
+        assert not any(w in rank for w in ("犯人", "偷", "脊髓液")), npc.card["id"]
     assert state.npcs["magath"].card["faction"].startswith("馬萊")
     assert state.npcs["armin"].card["faction"] == "調查兵團"
 
@@ -342,6 +345,90 @@ def test_fate_scene_before_choice():
     snap = session.snapshot()
     assert snap["fate_scene"]["lines"] and [o["id"] for o in snap["fate_options"]][:2] == ["inject", "volunteers"]
     assert "magath" in snap["fate_scene"]["cast"]
+
+
+def test_faction_intro_is_public():
+    """選角前的派系介紹：每個成員都對得上角色卡，志願兵列出六位預設志願兵，而且不寫案情。"""
+    import json
+    from src.game import faction_intro
+    from src.player import load_recruits
+    world, recruits = load_json("data/world.json"), load_recruits()
+    intro = faction_intro(world, recruits)
+    assert intro and len(intro) == len(world["factions"])
+    for raw, f in zip(world["factions"], intro):
+        assert f["name"] and f["text"], raw
+        assert len([m for m in f["members"] if not m["id"].startswith("recruit-")]) == len(raw.get("members", [])), raw["name"]
+    vol = next(f for f in intro if any(m["id"].startswith("recruit-") for m in f["members"]))
+    assert [m["name"] for m in vol["members"]] == [r["name"] for r in recruits]
+    text = json.dumps(world["factions"], ensure_ascii=False)
+    assert not any(w in text for w in ("犯人", "偷", "貨艙", "藏")), "派系介紹不能透露案情"
+    ids = {m["id"] for f in intro for m in f["members"]}
+    assert "gabi_falco" not in ids, "葛比和法爾克要等找到才出現，介紹裡不列頭像"
+
+
+def test_guide_uses_real_rules():
+    """操作指南的數字由程式填入，和實際規則一致。"""
+    from src.engine import ACTION_MINUTES, TALK_MINUTES, TALK_TURNS, VOLUNTEER_TALK_MINUTES
+    from src.game import guide_steps
+    endings = load_json("data/endings.json")
+    steps = guide_steps(load_json("data/world.json"), endings)
+    assert [x["target"] for x in steps] == ["talk", "move", "clues", "quests", "vol", "accuse"], "導覽依序介紹六個分頁"
+    assert all(x["title"] and x["text"] for x in steps)
+    assert "05:00" in steps[0]["text"], "第一步就要講時間限制"
+    html = open("web/index.html", encoding="utf-8").read()
+    assert all(f'data-tab="{x["target"]}"' in html for x in steps), "導覽要框的分頁按鈕都要存在"
+    text = "".join(x["text"] for x in steps)
+    assert "{" not in text and "}" not in text
+    for n in (TALK_MINUTES, VOLUNTEER_TALK_MINUTES, ACTION_MINUTES, TALK_TURNS, endings["min_clues_to_accuse"]):
+        assert f"{n} " in text, n
+    from src import web
+    snap = web.Session().snapshot()
+    assert snap["guide"] == steps and snap["factions"]
+
+
+def test_deadline_warning_once_before_time_runs_out():
+    """只剩最後一件 30 分鐘的事時提醒一次去指認；線索夠不夠用不同的話；找回脊髓液後不提醒。"""
+    from src.engine import ACTION_MINUTES
+    from src.game import deadline_warning
+    state, _ = setup()
+    assert deadline_warning(state) is None                      # 21:00 還早
+    state.minutes_used = state.minutes_left + state.minutes_used - (2 * ACTION_MINUTES - 10)   # 剩 50 分鐘
+    assert state.last_chance and not state.time_over
+    text = deadline_warning(state)
+    assert text and "50" in text and "還不夠" in text, text        # 開局只有 1 條線索
+    assert deadline_warning(state) is None                      # 只提醒一次
+    state2, _ = setup()
+    need = state2.endings["min_clues_to_accuse"]
+    for i in range(need):
+        state2.clues[f"X{i}"] = "測試線索"
+    state2.minutes_used += state2.minutes_left - ACTION_MINUTES  # 剛好剩 30 分鐘
+    text2 = deadline_warning(state2)
+    assert text2 and "指認" in text2 and "還不夠" not in text2, text2
+    state3, _ = setup()
+    state3.flags.add("fluid_found")
+    state3.minutes_used += state3.minutes_left - ACTION_MINUTES
+    assert deadline_warning(state3) is None
+
+
+def test_deadline_warning_waits_until_talk_ends():
+    """網頁版：對話進行中不跳提醒，對話結束才送出 deadline 事件。"""
+    from src import web
+    from src.engine import ACTION_MINUTES
+    session = web.Session()
+    if session.state is None:                                    # 沒有存檔角色：用第一位預設志願兵開一局（不存檔）
+        session.player = web.player_from_recruit(web.RECRUITS[0]["id"], None, web.RECRUITS)
+        session.state = web.new_game(load_json("data/world.json"), session.player)
+        session.awaiting_fate = False
+    s = session.state
+    s.log_path = os.devnull
+    s.minutes_used += s.minutes_left - (2 * ACTION_MINUTES - 10)
+    session.talking, session.turns_left = "hange", 3
+    events = []
+    session._after_action(events)
+    assert not events
+    kinds = [e["kind"] for e in session.end_talk()]
+    assert kinds.count("deadline") == 1, kinds
+    assert session.snapshot()["last_chance"] is True
 
 
 if __name__ == "__main__":

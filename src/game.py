@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import os
+import re
 
-from .engine import GameState, append_log, load_json
+from .engine import (ACTION_MINUTES, END_MINUTE, START_MINUTE, TALK_MINUTES, TALK_TURNS, VOLUNTEER_TALK_MINUTES,
+                     GameState, append_log, load_json)
 from .volunteers import build_cards, people_entry
 
 DATA = "data"
@@ -336,3 +338,43 @@ def preview_endings(state: GameState) -> list[tuple[dict, list[dict]]]:
 def _ending(state: GameState, key: str, **fmt) -> dict:
     e = state.endings["endings"][key]
     return {"key": key, "title": e["title"], "text": e["text"].format(**fmt)}
+
+
+def faction_intro(world: dict, recruits: list[dict], data_dir: str = DATA) -> list[dict]:
+    """建立角色前的派系介紹（data/world.json 的 factions）。成員換成角色卡上的名字，只用公開資料。"""
+    out = []
+    for f in world.get("factions", []):
+        members = []
+        for cid in f.get("members", []):
+            path = os.path.join(data_dir, "characters", f"{cid}.json")
+            if re.fullmatch(r"\w+", str(cid)) and os.path.exists(path):
+                members.append({"id": cid, "name": load_json(path)["name"]})
+        if f.get("recruits"):
+            members += [{"id": "recruit-" + r["id"], "name": r["name"]} for r in recruits]
+        out.append({"name": str(f.get("name", "")), "tag": str(f.get("tag", "")), "text": str(f.get("text", "")),
+                    "members": members})
+    return out
+
+
+def guide_steps(world: dict, endings: dict) -> list[dict]:
+    """遊戲畫面的導覽（data/world.json 的 guide），每一步對應一個分頁。文字裡的 {talk} 等換成程式實際的規則數值，改規則時說明跟著變。"""
+    nums = {"talk": TALK_MINUTES, "volunteer_talk": VOLUNTEER_TALK_MINUTES, "action": ACTION_MINUTES, "turns": TALK_TURNS,
+            "min_clues": endings["min_clues_to_accuse"], "min_evidence": endings["min_evidence"],
+            "hours": (END_MINUTE - START_MINUTE) // 60, "scout": SCOUT_BONUS * ACTION_MINUTES}
+    return [{"target": str(x.get("target", "")), "title": str(x.get("title", "")), "text": str(x.get("text", "")).format(**nums)}
+            for x in world.get("guide", [])]
+
+
+def deadline_warning(state: GameState) -> str | None:
+    """時間只夠再做最後一件事時提醒玩家去指認，一局只提醒一次。還沒找回脊髓液才需要提醒。"""
+    if not state.last_chance or state.ending or "fluid_found" in state.flags or "deadline_warned" in state.flags:
+        return None
+    state.flags.add("deadline_warned")
+    texts = state.endings.get("deadline_warning", {})
+    key = "not_ready" if accuse_block(state) else "ready"
+    text = texts.get(key, "")
+    if not text:
+        return None
+    have, need = len(state.clues), state.endings["min_clues_to_accuse"]
+    append_log(state, {"type": "deadline_warning", "time": state.clock(), "minutes_left": state.minutes_left, "ready": key == "ready"})
+    return text.format(left=state.minutes_left, action=ACTION_MINUTES, have=have, need=need)
