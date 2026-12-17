@@ -157,6 +157,20 @@ def test_rate_limit_retry():
     assert L._retry_wait(RateLimitError("try again in 2.5s"), 0) == 3.0
 
 
+def test_reply_hides_clue_ids():
+    """線索編號只給程式用：台詞裡的（C01）、「線索 C11：」都要拿掉；阿爾敏看到的玩家線索也不附編號。"""
+    from src.engine import strip_clue_ids
+    from src.prompts import build_system_prompt
+    assert strip_clue_ids("旁邊畫有耶格爾派的標記（C01）。") == "旁邊畫有耶格爾派的標記。"
+    assert strip_clue_ids("線索 C11：馬加特離席") == "馬加特離席"
+    assert strip_clue_ids("（C04、C10）都指向港口") == "都指向港口"
+    assert strip_clue_ids("ABC12 和 CO2 不動") == "ABC12 和 CO2 不動"
+    world = load_json("data/world.json")
+    prompt = build_system_prompt(world, load_json("data/characters/armin.json"), load_json("data/player_example.json"),
+                                 60, False, player_clues={"C01": "被撬開的藥品箱"})
+    assert "被撬開的藥品箱" in prompt and "C01：被撬開" not in prompt
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

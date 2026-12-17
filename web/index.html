@@ -610,6 +610,8 @@ let chosen = null;      // 玩家在右上角點選、正在看的角色
 let entered = false;    // 是否已經從首頁進入遊戲（畫面狀態）
 let homeStage = "title"; // 首頁現在在哪一段：title 標題畫面 → story 前情提要 → factions 派系介紹 → create 建立角色（畫面狀態）
 let slideAt = 0;         // 前情提要目前在第幾頁
+let slideDone = -1;      // 已經完整播完的最後一頁（文字都出現了才能往下翻）
+let slideTimer = null;
 let endingPlayed = null, endingPlaying = false;   // 結局小劇場播過哪一個結局、是否正在播
 let previewEnd = null, previewList = null;           // 結局預覽：正在看哪一個、五個結局的資料（只是畫面狀態）
 let pickStep = "grid";   // 建立角色：先在 "grid" 看角色卡，點一張進 "form" 看細節並確認（畫面狀態）
@@ -1043,6 +1045,8 @@ function startScene() {   // 首頁：開場小劇場 → 前情提要
   renderHome();
   playScene(state.opening, startStory);
 }
+// 前情提要：這個瀏覽器第一次看時，每頁要等文字跑完才能翻頁；完整看過一次之後就不用等。「跳過」一直都在（開發時方便檢查）
+function introSeen() { try { return localStorage.getItem("sortie-intro-seen") === "1"; } catch (e) { return false; } }
 function showLine(i) {
   const line = vnScene.lines[i], el = $("vn-text");
   vnAt = i;
@@ -1204,11 +1208,12 @@ function startStory() {
   if (!slides.length) { endStory(); return; }
   homeStage = "story";
   slideAt = 0;
+  slideDone = introSeen() ? slides.length - 1 : -1;
   $("story-bgs").innerHTML = slides.map((x) => `<div ${x.image ? `style="background-image:url('${esc(x.image)}')"` : ""}></div>`).join("");
   $("story-slides").innerHTML = slides.map((x, i) => `<div class="slide"><div class="num">${String(i + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}</div>
     <h2>${esc(x.title)}</h2>${x.lines.map((line, j) => `<p style="--i:${j}">${esc(line)}</p>`).join("")}</div>`).join("");
   $("story-dots").innerHTML = slides.map((_, i) => `<button aria-label="第 ${i + 1} 頁"></button>`).join("");
-  $("story-dots").querySelectorAll("button").forEach((b, i) => b.addEventListener("click", () => showSlide(i)));
+  $("story-dots").querySelectorAll("button").forEach((b, i) => b.addEventListener("click", () => { if (i <= slideDone + (slideReady() ? 1 : 0)) showSlide(i); }));
   renderHome();
   showSlide(0);
   $("story-next").focus();
@@ -1220,9 +1225,24 @@ function showSlide(i) {
   mark("story-bgs"); mark("story-slides"); mark("story-dots");
   $("story-prev").disabled = slideAt === 0;
   $("story-next").textContent = slideAt < n - 1 ? "下一頁" : "繼續";
+  // 這一頁還沒看過：等標題和每一行文字都淡入完（和 CSS 的 .slide.on p 動畫時間一樣）才能按下一頁
+  clearTimeout(slideTimer);
+  $("story-next").disabled = !slideReady();
+  if (!slideReady()) {
+    const lines = ((state.prologue || [])[slideAt] || {}).lines || [];
+    const wait = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : (0.5 + lines.length * 0.9) * 1000;
+    const at = slideAt;
+    slideTimer = setTimeout(() => { slideDone = Math.max(slideDone, at); if (slideAt === at) { $("story-next").disabled = false; $("story-next").focus(); } }, wait);
+  }
 }
-function nextSlide() { if (slideAt < (state.prologue || []).length - 1) showSlide(slideAt + 1); else endStory(); }
-function endStory() { homeStage = (state.factions || []).length ? "factions" : "create"; renderHome(); if (homeStage === "factions") $("factions-next").focus(); }
+const slideReady = () => slideAt <= slideDone;
+function nextSlide() { if (!slideReady()) return; if (slideAt < (state.prologue || []).length - 1) showSlide(slideAt + 1); else endStory(); }
+function endStory() {
+  try { localStorage.setItem("sortie-intro-seen", "1"); } catch (e) { /* 不能用 localStorage 時，下次還是要看完 */ }
+  homeStage = (state.factions || []).length ? "factions" : "create";
+  renderHome();
+  if (homeStage === "factions") $("factions-next").focus();
+}
 $("home-start").addEventListener("click", (e) => { e.currentTarget.blur(); startScene(); });
 $("story-next").addEventListener("click", nextSlide);
 $("story-prev").addEventListener("click", () => showSlide(slideAt - 1));

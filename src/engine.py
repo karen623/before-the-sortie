@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -117,6 +118,14 @@ def apply_affinity(state: GameState, npc: NPCState, change: int) -> int:
     return change
 
 
+# 線索編號（C01、C11……）只給程式用；台詞裡出現就拿掉，連同包著它的括號和前面的「線索」兩字
+_CLUE_ID = re.compile(r"\s*[（(]\s*(?:線索\s*)?C\d{2}(?:\s*[、,，/／]\s*C\d{2})*\s*[)）]|(?:線索\s*)?\bC\d{2}\b\s*[:：]?\s*")
+
+
+def strip_clue_ids(text: str) -> str:
+    return _CLUE_ID.sub("", text)
+
+
 def reachable_names(state: GameState) -> list[str]:
     """玩家現在找得到的角色全名（有角色卡、而且出現條件已滿足，例如葛比和法爾克要先被找到）。"""
     return [n.card.get("full_name", n.card["name"]) for n in state.npcs.values()
@@ -147,6 +156,8 @@ def talk(state: GameState, llm, npc_id: str, text: str, tone: str | None = None)
                 "affinity_change": 0, "revealed_secret": False, "memory": "", "importance": 1, "clues": []}
         info["fallback"] = True
 
+    data["reply"] = strip_clue_ids(data["reply"])
+    data["memory"] = strip_clue_ids(data.get("memory") or "")
     applied = apply_affinity(state, npc, data["affinity_change"])
 
     # 線索只在這個角色「現在」被允許說的範圍內登記，模型亂填的編號會被忽略

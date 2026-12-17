@@ -66,7 +66,7 @@ def build_system_prompt(world: dict, card: dict, player: dict, affinity: int, se
                      "讓對方知道你心裡有事；但不要說出或暗示具體內容，也不要自己編一件事出來。對方越真誠、越關心你，你越願意開口。"
                      + hint)
     if card.get("sees_player_clues"):
-        known = bullets(f"{cid}：{text}" for cid, text in (player_clues or {}).items()) or "- （還沒有任何線索）"
+        known = bullets(text for text in (player_clues or {}).values()) or "- （還沒有任何線索）"
         parts.append(f"【對方目前掌握的線索】\n{known}")
     parts += [
         (f"【正在和你說話的人】\n調查兵團志願兵「{player['name']}」（{player['pronoun']}），"
@@ -89,6 +89,7 @@ def build_system_prompt(world: dict, card: dict, player: dict, affinity: int, se
         "【規則】\n"
         + bullets(world["forbidden"] + [
             "只用繁體中文回答，每次 1 到 4 句，像在對話。",
+            "線索編號（例如 C01）只填在 clues 欄位，台詞裡不要說出編號，也不要把線索一條條編號列出來。",
             "你也希望在飛艇出發前找回脊髓液，所以會認真回想、陪對方一起推理，不會敷衍；但不知道的事就說不知道，不要猜測。",
             "可以根據【你知道的事】建議對方去哪個地點看看、或去問名單上沒有標註「找不到」的人；建議地點時只說地點，不要說那裡有什麼（例如腳印、痕跡）；不要說出你沒列出的行蹤或目擊內容。",
             "不要編造誰參加了作戰會議、誰中途或先離開、誰在什麼時間去了哪裡；也不要提到【營地裡的人】名單以外的人，他們都不在這裡。",

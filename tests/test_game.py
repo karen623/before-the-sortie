@@ -582,6 +582,16 @@ def test_talk_shows_suggested_questions():
     assert "topics" in inspect.getsource(web) and "可以問問看" in inspect.getsource(main)
 
 
+def test_fetch_quests_say_where_to_search():
+    """要去別的地點拿道具的支線，提示要講清楚「到哪裡按搜索這裡」，也要說之前搜過可以再搜。"""
+    for q in load_json("data/quests.json")["quests"]:
+        for step in q["steps"]:
+            if step["after"].startswith("got:"):
+                continue                      # 已經拿到道具，提示是交給誰
+            if len(q["steps"]) > 1:
+                assert "搜索這裡" in step["hint"] and "再搜一次" in step["hint"], q["id"]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
