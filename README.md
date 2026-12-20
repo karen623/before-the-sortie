@@ -2,9 +2,9 @@
 
 生成式 AI 課程期末專案。玩家建立自己的兵團角色，在阻止地鳴的前一晚，和由 LLM 扮演的角色對話、探索營地，查出全數失竊的「改良型脊髓液」下落。
 
-> **二創聲明**：本作品為《進擊的巨人》的非商業二次創作，僅作為課堂專案使用，劇情為改編（AU）。畫面上的角色立繪、地點背景和結局圖都是 AI 生成的二創圖（用 Google Flow 等工具，或本專案的 `src/images.py` 透過 Hugging Face API 生成），不使用官方素材；也不使用官方音樂。
 
-## 目前進度
+
+## 進度規劃
 
 - [x] 第一步：韓吉單一角色原型（角色卡、JSON 好感度、秘密門檻、對話紀錄）
 - [x] 第二步：長期記憶（RAG）、玩家角色建立、角色語氣與防亂編規則
@@ -24,7 +24,7 @@ pip install -r requirements.txt
 cp .env.example .env               # 再打開 .env 填入 GROQ_API_KEY
 ```
 
-API 金鑰可在 [Groq Console](https://console.groq.com/keys) 免費申請。**`.env` 已列在 `.gitignore`，不會被上傳；請不要把金鑰寫進其他檔案。**
+API 金鑰在 [Groq Console](https://console.groq.com/keys) 免費申請。
 
 ## 執行
 
@@ -40,29 +40,10 @@ python -m tests.test_step4    # 測試志願兵團與圖像生成（不需要金
 
 沒有金鑰時，把 `.env` 裡的 `MOCK` 設成 `1`，就能用假的 AI 回應跑完整個流程。
 
-第一次執行時會下載長期記憶用的 embedding 模型 multilingual-e5-small（約 470MB）。不想下載可以在 `.env` 設 `EMBEDDER=simple`。
-
+第一次執行時會下載長期記憶用的 embedding 模型 multilingual-e5-small（約 470MB）。
 對話中可以輸入 `/memory` 查看對方記得哪些事。
 
 ## 放到網路上給別人玩（Render 免費方案）
-
-不想讓別人在自己電腦上安裝，可以把遊戲放到 [Render](https://render.com)，對方打開網址就能玩。GitHub Pages 和 Hugging Face 的 Static Space 只能放靜態網頁，跑不了 Python 伺服器和 AI 對話；Hugging Face 的 Docker Space 從 2026 年 7 月起免費帳號不能建立，所以改用 Render。
-
-1. 到 Render 用 GitHub 帳號註冊、登入。
-2. 按「New」→「Web Service」，選這個 GitHub repo（`before-the-sortie`）。
-3. 依下面填寫，其他保持預設：
-   - **Language**：Python 3
-   - **Branch**：main
-   - **Build Command**：`pip install -r requirements-cloud.txt`
-   - **Start Command**：`python -m src.web`
-   - **Instance Type**：Free
-4. 在同一頁的「Environment Variables」新增三個：
-   - `PUBLIC` = `1`（雲端模式）
-   - `EMBEDDER` = `simple`（免費方案記憶體只有 512MB，跑不動 E5 模型）
-   - `GROQ_API_KEY` = 你的 Groq 金鑰（**只填在這裡**，不要寫進任何檔案）
-5. 按「Deploy Web Service」，等狀態變成「Live」（大約 2～3 分鐘），上方的 `https://xxxx.onrender.com` 就是給別人的網址。
-
-之後推新的 commit 到 GitHub，Render 會自動重新部署。
 
 雲端模式（`PUBLIC=1`）和本機的差別：
 
@@ -75,11 +56,6 @@ python -m tests.test_step4    # 測試志願兵團與圖像生成（不需要金
 - **所有人都用你的 Groq 金鑰**：免費方案每分鐘有次數上限，很多人同時玩時回應會變慢（程式會自動等待重試）。知道網址的人都能玩，不想開放時到 Render 的 Settings 按「Suspend Web Service」。
 - 對話紀錄會寫在 Render 主機的 `logs/`，休眠或重新部署就會清空，不會回到你的電腦。
 
-想在自己電腦上先試雲端模式：
-
-```bash
-PUBLIC=1 HOST=127.0.0.1 PORT=8002 EMBEDDER=simple python -m src.web
-```
 
 ## 遊戲畫面
 
@@ -124,18 +100,6 @@ swift tools/face.swift web/img/characters/hange.png web/img/characters/hange-fac
 1. 六位預設志願兵裡，玩家沒選的另外五位會自動出現在營地各處值勤，可以去找他們談話，一次只花 10 分鐘（網頁的「志願兵團」分頁按「前往」就會移動過去）。
 2. 每個人都注意到一件小事（線索 C21～C26，不能拿來當指認證據）；好感度到 55 就會說出來。初始好感 58，和玩家同出身再加 7，所以一開口就會說；這些線索是給玩家指路的（例如紅茶在補給船、孩子往森林去了）。
 3. 誰在哪裡、知道哪一條，寫在 `data/volunteers.json` 的 `assign`，不管玩家選誰都一樣。他們不會知道真相、不會是犯人，也不列入結局的平均好感度。
-
-以前的「分享碼／匯入好友」功能已經拿掉。
-
-## 圖像生成
-
-角色圖、地點場景圖、結局插圖、玩家與志願兵頭像，用 Hugging Face 免費 API（預設 FLUX.1-schnell）生成 3D 渲染風格的圖。
-
-1. 到 [Hugging Face](https://huggingface.co/settings/tokens) 申請免費 token（權限選 Read），填進 `.env` 的 `HF_TOKEN`。
-2. 執行 `python -m src.images` 一次生成全部（已經有的會略過，`--force` 全部重生）；網頁版開著時也會在背景自動補齊缺的圖。
-3. 原作角色、地點、結局的圖存在 `web/img/`，可以 commit 給組員共用；玩家與志願兵頭像存在 `saves/img/`，不上傳。
-
-prompt 都寫在 `data/art.json`，改畫風只要改裡面的 `style`。玩家自填的中文外觀會先請 LLM 翻成英文再生圖。沒有 token 時畫面會顯示名字首字的預設頭像，遊戲照常進行。
 
 ## 怎麼玩
 
